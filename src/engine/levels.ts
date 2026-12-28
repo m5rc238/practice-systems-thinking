@@ -1,876 +1,985 @@
-import { clamp, evaluateTargetZone, loop, num } from './simulator';
-import { ControlValues, LevelDefinition, SimulationPoint } from './types';
+import { CausalPolarity, SystemsCase } from './types';
 
-export const LEVELS: LevelDefinition[] = [
+export const CASES: SystemsCase[] = [
   // =========================================================================
-  // CHAPTER 1: STOCKS & FLOWS — THE LEAKY BATHTUB
+  // CHAPTER 1: SEEING INTERCONNECTIONS & UNINTENDED CONSEQUENCES
   // =========================================================================
   {
     id: 1,
     chapter: 1,
-    chapterTitle: 'Stocks & Flows',
-    title: 'Fill the Tub',
-    concept: 'Stock & Inflow',
-    theme: 'bathtub',
-    stockName: 'Water Level',
-    stockUnit: 'L',
-    timeUnit: 'min',
-    totalSteps: 20,
-    yMin: 0,
-    yMax: 100,
-    initialStock: 20,
-    intro:
-      'Every system begins with a Stock — something you can count or measure at a moment in time, like liters of water in a tub. Flows change a stock over time, never instantaneously.',
-    goalText: 'Open the faucet valve so the tub reaches 60–80 L at minute 20 without overflowing (100 L).',
-    insight:
-      'Stocks have memory and inertia: they integrate inflows over time. A steady 2.5 L/min inflow adds 50 L over 20 minutes.',
-    hint: 'You start at 20 L and have 20 minutes. To add about 50 L, try setting the faucet near 2.5 L/min.',
-    targetZone: { startStep: 18, endStep: 20, min: 60, max: 80, label: 'Comfy Bath (60–80 L)' },
-    dangerMax: 99,
-    controls: [
+    chapterTitle: 'Seeing Interconnections',
+    title: 'The Cobra Effect',
+    archetype: 'Perverse Incentives',
+    mystery:
+      'To reduce venomous snakes in colonial Delhi, officials offered a cash bounty for every dead cobra. Sightings fell at first — then suddenly there were MORE wild cobras than ever before!',
+    mapPrompt:
+      'Click the "?" arrows on the map to label whether each link moves in the SAME (+) or OPPOSITE (−) direction.',
+    intervenePrompt:
+      'Now that you see the hidden feedback loop, choose an intervention and watch its short-term vs. second-order effects.',
+    hint: 'A bigger bounty makes cobra farming MORE profitable (+). When officials cancel a bounty, breeders release their snakes, pushing wild cobras UP (+).',
+    takeaway:
+      'Perverse Incentives: When you reward a surface metric (dead snakes) without considering how people adapt, you can accidentally create a hidden loop that makes the real problem worse.',
+    nodes: [
+      { id: 'bounty', label: 'Cash Bounty', x: 130, y: 82, icon: '💰', role: 'driver' },
+      { id: 'farming', label: 'Secret Cobra\nFarming', x: 470, y: 82, icon: '🏠', role: 'hidden' },
+      { id: 'released', label: 'Snakes\nReleased', x: 470, y: 255, icon: '🐍', role: 'hidden' },
+      { id: 'wild', label: 'Wild Cobra\nPopulation', x: 130, y: 255, icon: '⚠️', role: 'symptom' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'inflow',
-        label: 'Faucet Inflow Valve',
-        unit: 'L/min',
-        min: 0,
-        max: 6,
-        step: 0.5,
-        defaultValue: 0.5,
-        hint: 'Adds liters of water every minute.',
+        id: 'e1',
+        from: 'bounty',
+        to: 'farming',
+        polarity: 'same',
+        mystery: true,
+        curve: -24,
+        explanation: 'Higher bounties make breeding cobras for cash more profitable (+).',
+      },
+      {
+        id: 'e2',
+        from: 'farming',
+        to: 'released',
+        polarity: 'same',
+        delayed: true,
+        curve: 24,
+        explanation: 'Once officials spot the scam and end bounties, farmed snakes get dumped outside (+).',
+      },
+      {
+        id: 'e3',
+        from: 'released',
+        to: 'wild',
+        polarity: 'same',
+        mystery: true,
+        curve: 24,
+        explanation: 'More released snakes directly increases the wild cobra population (+).',
+      },
+      {
+        id: 'e4',
+        from: 'wild',
+        to: 'bounty',
+        polarity: 'same',
+        curve: -24,
+        explanation: 'More wild cobras increases public panic and pressure to raise bounties (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const inflow = num(values, 'inflow', 0.5);
-      const points: SimulationPoint[] = [];
-      let stock = 20;
-      for (let t = 0; t <= 20; t++) {
-        points.push({ step: t, stock, inflow, outflow: 0 });
-        stock = clamp(stock + inflow, 0, 105);
-      }
-      return evaluateTargetZone(points, LEVELS[0].targetZone, {
-        dangerMax: 99,
-        successMessage: 'Perfect warm bath! You accumulated the exact right stock over time.',
-        tooLowMessage: 'Too shallow! Open the faucet valve a bit more so water accumulates faster.',
-        tooHighMessage: 'Splash! The tub got too full (or overflowed). Turn the faucet down.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Hidden R-Loop', x: 300, y: 168 },
+    interventions: [
+      {
+        id: 'double-bounty',
+        title: 'Double the Cash Bounty',
+        description: 'Pay twice as much per dead cobra to motivate faster hunting.',
+        depth: 'event',
+        depthLabel: 'Event / Parameter',
+        shortTerm: 'Hunters turn in a huge wave of dead cobras this month.',
+        longTerm: 'Backfires badly! Secret cobra breeding becomes a booming cottage industry.',
+        nodeOutcomes: { bounty: 'worse', farming: 'worse', released: 'worse', wild: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Amplified the perverse incentive! Pushing harder on the same lever supercharges the unintended loop.',
+      },
+      {
+        id: 'cancel-only',
+        title: 'Abruptly Cancel the Bounty',
+        description: 'Shut down payouts overnight without addressing the existing farms.',
+        depth: 'pattern',
+        depthLabel: 'Reactive Cut',
+        shortTerm: 'City stops spending money immediately.',
+        longTerm: 'Breeders dump worthless farmed cobras into the streets — wild population spikes!',
+        nodeOutcomes: { bounty: 'neutral', farming: 'better', released: 'worse', wild: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Classic second-order shock! Ending a bad incentive without planning for the stock of farmed snakes backfires.',
+      },
+      {
+        id: 'habitat-rules',
+        title: 'Fund Habitat Proofing & Trained Capture Teams',
+        description: 'Remove per-snake payouts; pay salaried teams based on verified neighborhood safety & rodent control.',
+        depth: 'structure',
+        depthLabel: 'Structure & Incentives',
+        shortTerm: 'Takes a few weeks to organize teams and clear rodent habitats.',
+        longTerm: 'Breaks the breeding incentive completely — wild cobra encounters drop sustainably.',
+        nodeOutcomes: { bounty: 'better', farming: 'better', released: 'better', wild: 'better' },
+        isHighLeverage: true,
+        verdict: 'High-leverage systems win! Aligning incentives with the true goal (neighborhood safety) dissolves the hidden loop.',
+      },
+    ],
   },
 
   {
     id: 2,
     chapter: 1,
-    chapterTitle: 'Stocks & Flows',
-    title: 'Dynamic Equilibrium',
-    concept: 'Inflow = Outflow',
-    theme: 'bathtub',
-    stockName: 'Water Level',
-    stockUnit: 'L',
-    timeUnit: 'min',
-    totalSteps: 20,
-    yMin: 0,
-    yMax: 100,
-    initialStock: 50,
-    intro:
-      'Uh oh — the plug is loose and water is draining at a constant 4 L/min! When Inflow equals Outflow, the stock stays completely flat even though water is constantly rushing through.',
-    goalText: 'Match the faucet to the drain so the water holds steady between 45–55 L for all 20 minutes.',
-    insight:
-      'A flat line does not mean nothing is happening! Dynamic equilibrium happens whenever total inflows equal total outflows.',
-    hint: 'The drain removes 4 L/min. Set the faucet inflow to match it!',
-    targetZone: { startStep: 4, endStep: 20, min: 45, max: 55, label: 'Equilibrium (45–55 L)' },
-    dangerMax: 99,
-    dangerMin: 1,
-    controls: [
+    chapterTitle: 'Seeing Interconnections',
+    title: 'The Overworked Dev Team',
+    archetype: 'Fixes That Fail',
+    mystery:
+      'A software team is behind schedule, so leadership skips automated tests and code reviews to ship faster. Features land quickly for two weeks — then velocity crashes to a crawl!',
+    mapPrompt:
+      'Diagnose the two "?" links to reveal why skipping QA creates a delayed trap.',
+    intervenePrompt:
+      'Now test an intervention to break the "Fixes That Fail" archetype.',
+    hint: 'Skipping QA causes MORE hidden bugs (+). More urgent rework leaves LESS time for roadmap work, which pushes schedule pressure UP (+).',
+    takeaway:
+      'Fixes That Fail: A quick symptom fix buys brief relief (top balancing loop) while quietly feeding a delayed reinforcing loop (bottom) that makes the original problem worse.',
+    nodes: [
+      { id: 'pressure', label: 'Schedule\nPressure', x: 115, y: 170, icon: '⏰', role: 'symptom' },
+      { id: 'skipqa', label: 'Skip QA &\nReviews', x: 300, y: 74, icon: '⚡', role: 'driver' },
+      { id: 'bugs', label: 'Production\nBugs', x: 485, y: 170, icon: '🐞', role: 'hidden' },
+      { id: 'rework', label: 'Firefighting &\nRework', x: 300, y: 266, icon: '🔥', role: 'hidden' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'inflow',
-        label: 'Faucet Inflow Valve',
-        unit: 'L/min',
-        min: 0,
-        max: 8,
-        step: 0.5,
-        defaultValue: 2,
+        id: 'e1',
+        from: 'pressure',
+        to: 'skipqa',
+        polarity: 'same',
+        curve: -20,
+        explanation: 'Higher schedule pressure tempts the team to cut corners on QA (+).',
       },
       {
-        kind: 'slider',
-        id: 'drain',
-        label: 'Leaky Drain Outflow',
-        unit: 'L/min',
-        min: 0,
-        max: 8,
-        step: 0.5,
-        defaultValue: 4,
-        locked: true,
-        hint: 'Fixed leak rate — match this flow to hold the stock steady.',
+        id: 'e2',
+        from: 'skipqa',
+        to: 'bugs',
+        polarity: 'same',
+        mystery: true,
+        delayed: true,
+        curve: -20,
+        explanation: 'Skipping tests and reviews lets more defects escape into production (+).',
+      },
+      {
+        id: 'e3',
+        from: 'bugs',
+        to: 'rework',
+        polarity: 'same',
+        curve: -20,
+        explanation: 'More production bugs forces more emergency firefighting and rework (+).',
+      },
+      {
+        id: 'e4',
+        from: 'rework',
+        to: 'pressure',
+        polarity: 'same',
+        mystery: true,
+        curve: -20,
+        explanation: 'Firefighting steals time from planned work, driving schedule pressure even higher (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const inflow = num(values, 'inflow', 2);
-      const outflow = 4;
-      const points: SimulationPoint[] = [];
-      let stock = 50;
-      for (let t = 0; t <= 20; t++) {
-        points.push({ step: t, stock, inflow, outflow });
-        stock = clamp(stock + inflow - outflow, 0, 105);
-      }
-      return evaluateTargetZone(points, LEVELS[1].targetZone, {
-        dangerMax: 99,
-        dangerMin: 1,
-        successMessage: 'Dynamic equilibrium achieved! Inflow = Outflow keeps the stock flat.',
-        tooLowMessage: 'Outflow is winning — the tub is draining down. Increase the faucet.',
-        tooHighMessage: 'Inflow is greater than outflow — the water keeps rising. Dial back the faucet.',
-        collapsedMessage: 'The tub drained completely dry! Turn up the faucet to match the 4 L/min leak.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Rework Spiral (R)', x: 300, y: 170 },
+    interventions: [
+      {
+        id: 'overtime',
+        title: 'Mandate Weekend Overtime',
+        description: 'Ask engineers to work 60-hour weeks to clear both features and bugs.',
+        depth: 'event',
+        depthLabel: 'Event / Push Harder',
+        shortTerm: 'A few extra tickets close this sprint.',
+        longTerm: 'Fatigued developers introduce even more bugs, deepening burnout and rework.',
+        nodeOutcomes: { pressure: 'worse', skipqa: 'worse', bugs: 'worse', rework: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Pushing harder inside a broken loop accelerates burnout and defect rates.',
+      },
+      {
+        id: 'blame-qa',
+        title: 'Add a Strict Bug-Penalty Metric',
+        description: 'Penalize developers for every bug found in production.',
+        depth: 'pattern',
+        depthLabel: 'Surface Rule',
+        shortTerm: 'Bug reports appear to drop on dashboards.',
+        longTerm: 'People hide bugs or avoid touching risky legacy code — slowing delivery further.',
+        nodeOutcomes: { pressure: 'worse', skipqa: 'neutral', bugs: 'worse', rework: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Punishing symptoms drives problems underground instead of fixing the feedback loop.',
+      },
+      {
+        id: 'quality-gate',
+        title: 'Protect Automated Tests & Reduce WIP',
+        description: 'Reset scope to realistic capacity and make automated tests + review non-negotiable.',
+        depth: 'structure',
+        depthLabel: 'System Structure',
+        shortTerm: 'Feels slightly slower in week 1 while test coverage catches up.',
+        longTerm: 'Production bugs plummet, firefighting disappears, and true shipping speed climbs!',
+        nodeOutcomes: { pressure: 'better', skipqa: 'better', bugs: 'better', rework: 'better' },
+        isHighLeverage: true,
+        verdict: 'You broke the rework spiral! Investing in the feedback structure beats heroic quick fixes.',
+      },
+    ],
   },
 
   {
     id: 3,
     chapter: 1,
-    chapterTitle: 'Stocks & Flows',
-    title: 'Gravity & Pressure',
-    concept: 'Stock-Dependent Outflow',
-    theme: 'bathtub',
-    stockName: 'Water Level',
-    stockUnit: 'L',
-    timeUnit: 'min',
-    totalSteps: 30,
-    yMin: 0,
-    yMax: 100,
-    initialStock: 30,
-    intro:
-      'In real life, deeper water creates more pressure, so the drain flows faster when the tub is fuller (10% of the water drains each minute). That means the tub naturally seeks an equilibrium!',
-    goalText: 'Tune the faucet so the water settles into equilibrium between 65–75 L during minutes 20–30.',
-    insight:
-      'When outflow = 10% of stock, equilibrium happens when 0.10 × Stock = Inflow. A 7 L/min inflow naturally settles right at 70 L!',
-    hint: 'At 70 L, a 10% drain removes 7 L/min. What inflow balances 7 L/min?',
-    targetZone: { startStep: 20, endStep: 30, min: 65, max: 75, label: 'Natural Equilibrium (65–75 L)' },
-    dangerMax: 99,
-    controls: [
+    chapterTitle: 'Seeing Interconnections',
+    title: 'The Call Center Trap',
+    archetype: "Goodhart's Law",
+    mystery:
+      'Support managers bonus agents for keeping phone calls under 3 minutes. Handle time drops right away — yet total call volume doubles and customers are furious!',
+    mapPrompt:
+      'Map the missing causal links to see how optimizing call length breaks the whole system.',
+    intervenePrompt:
+      'Pick a redesign that aligns agent incentives with the whole system’s purpose.',
+    hint: 'More rushed answers means FEWER issues actually solved (−) — or equivalently, MORE unresolved issues (+). More unresolved issues creates MORE repeat callbacks (+).',
+    takeaway:
+      "Goodhart's Law: When a local proxy measure (short call time) becomes a rigid target, it stops being a good measure and degrades the system's real goal (solving customer problems).",
+    nodes: [
+      { id: 'target', label: '3-Min Call\nQuota', x: 115, y: 85, icon: '⏱️', role: 'driver' },
+      { id: 'rushed', label: 'Rushed\nAnswers', x: 475, y: 85, icon: '🏃', role: 'hidden' },
+      { id: 'unresolved', label: 'Unresolved\nIssues', x: 475, y: 255, icon: '❓', role: 'hidden' },
+      { id: 'callbacks', label: 'Repeat\nCallbacks', x: 115, y: 255, icon: '📞', role: 'symptom' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'inflow',
-        label: 'Faucet Inflow Valve',
-        unit: 'L/min',
-        min: 0,
-        max: 11,
-        step: 0.5,
-        defaultValue: 3,
+        id: 'e1',
+        from: 'target',
+        to: 'rushed',
+        polarity: 'same',
+        mystery: true,
+        curve: -22,
+        explanation: 'Stricter short-call quotas push agents to rush customers off the phone (+).',
+      },
+      {
+        id: 'e2',
+        from: 'rushed',
+        to: 'unresolved',
+        polarity: 'same',
+        curve: 22,
+        explanation: 'Rushed answers leave more customer problems half-fixed (+).',
+      },
+      {
+        id: 'e3',
+        from: 'unresolved',
+        to: 'callbacks',
+        polarity: 'same',
+        mystery: true,
+        delayed: true,
+        curve: 22,
+        explanation: 'Customers whose issues weren’t fixed call right back (+).',
+      },
+      {
+        id: 'e4',
+        from: 'callbacks',
+        to: 'target',
+        polarity: 'same',
+        curve: -22,
+        explanation: 'Flooded phone queues make managers panic and tighten the 3-minute quota even more (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const inflow = num(values, 'inflow', 3);
-      const points: SimulationPoint[] = [];
-      let stock = 30;
-      for (let t = 0; t <= 30; t++) {
-        const outflow = stock * 0.1;
-        points.push({ step: t, stock, inflow, outflow });
-        stock = clamp(stock + inflow - outflow, 0, 105);
-      }
-      return evaluateTargetZone(points, LEVELS[2].targetZone, {
-        dangerMax: 99,
-        successMessage: 'Nice! Even with no thermostat, proportional outflow creates a natural balancing effect.',
-        tooLowMessage: 'Equilibrium settled too low — open the faucet higher to raise the balance point.',
-        tooHighMessage: 'Equilibrium settled too high — reduce the faucet inflow slightly.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Callback Loop (R)', x: 295, y: 170 },
+    interventions: [
+      {
+        id: '2min',
+        title: 'Tighten Quota to 2 Minutes',
+        description: 'Move calls through even faster so the queue clears.',
+        depth: 'event',
+        depthLabel: 'Parameter Tweak',
+        shortTerm: 'Calls end 30% faster today.',
+        longTerm: 'Agents literally hang up on tough issues; repeat callbacks triple!',
+        nodeOutcomes: { target: 'worse', rushed: 'worse', unresolved: 'worse', callbacks: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Tightening a broken metric makes Goodhart’s Law even worse.',
+      },
+      {
+        id: 'bot-wall',
+        title: 'Add a Longer Phone Menu',
+        description: 'Make callers navigate 6 automated prompts before reaching a human.',
+        depth: 'pattern',
+        depthLabel: 'Friction Patch',
+        shortTerm: 'Some frustrated callers give up and hang up.',
+        longTerm: 'Unresolved issues remain, customer churn spikes, and agents face angrier callers.',
+        nodeOutcomes: { target: 'neutral', rushed: 'worse', unresolved: 'worse', callbacks: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Hiding demand doesn’t solve the underlying failure to resolve issues.',
+      },
+      {
+        id: 'fcr',
+        title: 'Measure First-Contact Resolution',
+        description: 'Replace call-length quotas with "Did the customer need to call back within 7 days?" and feed top issues to Product.',
+        depth: 'mental-model',
+        depthLabel: 'System Goal Shift',
+        shortTerm: 'Average call length rises from 3 min to 5 min in week 1.',
+        longTerm: 'Repeat callbacks collapse by 60%, queues clear naturally, and customers love support!',
+        nodeOutcomes: { target: 'better', rushed: 'better', unresolved: 'better', callbacks: 'better' },
+        isHighLeverage: true,
+        verdict: 'Changing the system’s goal (Meadows Leverage Point #3!) realigns every agent with real outcomes.',
+      },
+    ],
   },
 
   // =========================================================================
-  // CHAPTER 2: BALANCING LOOPS (B) — THE COZY GREENHOUSE
+  // CHAPTER 2: BALANCING VS. REINFORCING DYNAMICS
   // =========================================================================
   {
     id: 4,
     chapter: 2,
-    chapterTitle: 'Balancing Loops (B)',
-    title: 'Wire the Thermostat',
-    concept: 'Balancing Feedback',
-    theme: 'greenhouse',
-    stockName: 'Greenhouse Temp',
-    stockUnit: '°C',
-    timeUnit: 'hr',
-    totalSteps: 30,
-    yMin: 0,
-    yMax: 45,
-    initialStock: 12,
-    intro:
-      'Your orchids are shivering at 12°C while frosty 10°C air steals heat outside. Wire the temperature sensor to the heater to create a Balancing Loop (B) that closes the gap to your target!',
-    goalText: 'Wire the correct feedback polarity and set the thermostat so temp stays 22–26°C from hour 12–30.',
-    insight:
-      'Balancing loops (B) are goal-seeking: when temp is below target, heat turns UP; as temp nears target, heat eases OFF. Wiring a Reinforcing (+) loop by mistake causes runaway overheating!',
-    hint: 'Choose "Balancing (−)" for the thermostat wire, and set the target around 25–26°C (slightly above 24°C to offset outdoor heat loss).',
-    targetZone: { startStep: 12, endStep: 30, min: 22, max: 26, label: 'Orchid Comfort (22–26°C)' },
-    dangerMax: 42,
-    controls: [
+    chapterTitle: 'Balancing vs. Reinforcing',
+    title: 'The Coffee & Sleep Spiral',
+    archetype: 'Shifting the Burden',
+    mystery:
+      'Exhausted at 3 PM, you grab a double espresso. It wakes you up fast — yet week after week you wake up MORE tired and need even stronger coffee just to feel normal.',
+    mapPrompt:
+      'Label the "?" links — notice how an OPPOSITE (−) link flips the direction of change!',
+    intervenePrompt:
+      'How do you escape a "Shifting the Burden" addiction loop?',
+    hint: 'More late-day caffeine REDUCES deep sleep quality (−). Less deep sleep means MORE fatigue tomorrow (so Deep Sleep → Fatigue is also OPPOSITE −)!',
+    takeaway:
+      'Shifting the Burden: A symptomatic fix (caffeine) gives immediate relief while weakening the fundamental solution (deep sleep). Two (−) links in a loop multiply to create a Reinforcing (R) spiral!',
+    nodes: [
+      { id: 'fatigue', label: 'Daytime\nFatigue', x: 115, y: 170, icon: '🥱', role: 'symptom' },
+      { id: 'caffeine', label: 'Late-Day\nCaffeine', x: 300, y: 74, icon: '☕', role: 'driver' },
+      { id: 'sleep', label: 'Deep Sleep\nQuality', x: 485, y: 170, icon: '🌙', role: 'hidden' },
+    ],
+    edges: [
       {
-        kind: 'loop',
-        id: 'thermostatLoop',
-        label: 'Sensor → Heater Feedback',
-        fromLabel: 'Temp Sensor',
-        toLabel: 'Heater Valve',
-        allowed: ['off', 'balancing', 'reinforcing'],
-        defaultValue: 'off',
-        hint: 'Balancing (−) opposes the gap; Reinforcing (+) amplifies heat.',
+        id: 'e1',
+        from: 'fatigue',
+        to: 'caffeine',
+        polarity: 'same',
+        curve: -20,
+        explanation: 'Feeling more fatigued makes you reach for more afternoon caffeine (+).',
       },
       {
-        kind: 'slider',
-        id: 'setpoint',
-        label: 'Target Setpoint',
-        unit: '°C',
-        min: 15,
-        max: 32,
-        step: 1,
-        defaultValue: 20,
+        id: 'e2',
+        from: 'caffeine',
+        to: 'sleep',
+        polarity: 'opposite',
+        mystery: true,
+        delayed: true,
+        curve: -20,
+        explanation: 'More late-day caffeine disrupts and REDUCES deep sleep quality (−).',
+      },
+      {
+        id: 'e3',
+        from: 'sleep',
+        to: 'fatigue',
+        polarity: 'opposite',
+        mystery: true,
+        curve: 35,
+        explanation: 'Better deep sleep REDUCES daytime fatigue — and worse sleep increases it (−).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const mode = loop(values, 'thermostatLoop', 'off');
-      const setpoint = num(values, 'setpoint', 20);
-      const ambient = 10;
-      const points: SimulationPoint[] = [];
-      let temp = 12;
-      for (let t = 0; t <= 30; t++) {
-        const heatLoss = (temp - ambient) * 0.1;
-        let heater = 0;
-        if (mode === 'balancing') {
-          heater = Math.max(0, (setpoint - temp) * 0.45);
-        } else if (mode === 'reinforcing') {
-          heater = Math.max(0, (temp - 8) * 0.25);
-        }
-        points.push({ step: t, stock: temp, inflow: heater, outflow: heatLoss, secondary: ambient });
-        temp = clamp(temp + heater - heatLoss, 0, 48);
-      }
-      return evaluateTargetZone(points, LEVELS[3].targetZone, {
-        dangerMax: 42,
-        successMessage: 'Orchids are thriving! Your Balancing Loop automatically tracks the target.',
-        tooLowMessage:
-          mode === 'off'
-            ? 'The heater wire is disconnected! Wire a Balancing (−) loop to warm the greenhouse.'
-            : 'Still a little chilly — raise the Target Setpoint slightly to counter outdoor heat loss.',
-        tooHighMessage:
-          mode === 'reinforcing'
-            ? 'Whoa! Reinforcing (+) feedback made heat trigger MORE heat — runaway greenhouse!'
-            : 'Too toasty! Lower the Target Setpoint.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Two (−) = R-Loop!', x: 300, y: 185 },
+    interventions: [
+      {
+        id: 'triple-shot',
+        title: 'Upgrade to Energy Drinks',
+        description: 'Use a stronger afternoon stimulant to power through the slump.',
+        depth: 'event',
+        depthLabel: 'Symptomatic Fix',
+        shortTerm: 'Big burst of alertness for 3 hours.',
+        longTerm: 'Deep sleep collapses further; next-day exhaustion hits an all-time high.',
+        nodeOutcomes: { fatigue: 'worse', caffeine: 'worse', sleep: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Doubling down on the symptomatic fix deepens dependency.',
+      },
+      {
+        id: 'sleep-pills',
+        title: 'Take Sleeping Pills at Night',
+        description: 'Keep drinking afternoon coffee, and use sedatives to force sleep.',
+        depth: 'pattern',
+        depthLabel: 'Competing Fix',
+        shortTerm: 'You fall asleep faster tonight.',
+        longTerm: 'Sedated sleep lacks restorative REM/deep cycles; now you depend on two crutches.',
+        nodeOutcomes: { fatigue: 'worse', caffeine: 'worse', sleep: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Adding a second symptomatic fix to counter the first creates a fragile chemical tug-of-war.',
+      },
+      {
+        id: 'caffeine-curfew',
+        title: 'Set a Noon Caffeine Curfew & Sleep Routine',
+        description: 'Accept 2–3 groggy transition days while cutting afternoon caffeine to restore deep sleep.',
+        depth: 'structure',
+        depthLabel: 'Fundamental Solution',
+        shortTerm: 'Days 1–3 feel sluggish without the 3 PM crutch (worse before better!).',
+        longTerm: 'Deep sleep rebounds, natural energy returns, and the craving loop fades away.',
+        nodeOutcomes: { fatigue: 'better', caffeine: 'better', sleep: 'better' },
+        isHighLeverage: true,
+        verdict: 'Classic systems insight: fundamental solutions often look "worse before better" because of delays!',
+      },
+    ],
   },
 
   {
     id: 5,
     chapter: 2,
-    chapterTitle: 'Balancing Loops (B)',
-    title: 'Weather the Blizzard',
-    concept: 'Disturbance & Loop Strength',
-    theme: 'greenhouse',
-    stockName: 'Greenhouse Temp',
-    stockUnit: '°C',
-    timeUnit: 'hr',
-    totalSteps: 30,
-    yMin: 0,
-    yMax: 40,
-    initialStock: 24,
-    intro:
-      'At hour 10, a sudden blizzard drops outside temperatures from 10°C down to −5°C! A weak balancing loop gets dragged off target by external shocks — strengthen the loop or add insulation.',
-    goalText: 'Keep the greenhouse between 20–26°C from hour 8–30 right through the blizzard.',
-    insight:
-      'Stronger balancing feedback (higher gain) and lower leakage (insulation) make a system resilient to external disturbances.',
-    hint: 'Increase Heater Power (Gain) to at least 0.40 and/or add Glass Insulation so the blizzard cannot pull the temperature below 20°C.',
-    targetZone: { startStep: 8, endStep: 30, min: 20, max: 26, label: 'Safe Zone (20–26°C)' },
-    dangerMax: 38,
-    controls: [
+    chapterTitle: 'Balancing vs. Reinforcing',
+    title: 'The Viral Bank Run',
+    archetype: 'Self-Fulfilling Prophecy',
+    mystery:
+      'A rumor spreads online that a healthy local bank might run short of cash. Even though the bank has plenty of assets, panicked customers rush to withdraw — actually draining its vault!',
+    mapPrompt:
+      'Connect the "?" causal arrows to expose how perception creates reality.',
+    intervenePrompt:
+      'Which intervention breaks a panic reinforcing loop before it collapses the bank?',
+    hint: 'More panic posts increase customer anxiety (+). Higher withdrawals create longer visible lines (+), which fuels even more panic posts (+).',
+    takeaway:
+      'Self-Fulfilling Reinforcing Loop: In social systems, mental models and beliefs are part of the system itself — fear alone can trigger the very collapse people feared.',
+    nodes: [
+      { id: 'rumors', label: 'Panic Posts\nOnline', x: 130, y: 82, icon: '📱', role: 'driver' },
+      { id: 'anxiety', label: 'Depositor\nAnxiety', x: 470, y: 82, icon: '😰', role: 'hidden' },
+      { id: 'withdrawals', label: 'Cash\nWithdrawals', x: 470, y: 255, icon: '💵', role: 'symptom' },
+      { id: 'lines', label: 'Visible Bank\nLines', x: 130, y: 255, icon: '🏦', role: 'hidden' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'gain',
-        label: 'Heater Gain (Loop Strength)',
-        unit: 'x',
-        min: 0.1,
-        max: 0.7,
-        step: 0.05,
-        defaultValue: 0.15,
-        hint: 'How strongly the heater responds to a temperature drop.',
+        id: 'e1',
+        from: 'rumors',
+        to: 'anxiety',
+        polarity: 'same',
+        mystery: true,
+        curve: -22,
+        explanation: 'More alarming social media posts heighten depositor anxiety (+).',
       },
       {
-        kind: 'slider',
-        id: 'insulation',
-        label: 'Glass Insulation',
-        unit: '%',
-        min: 0,
-        max: 70,
-        step: 10,
-        defaultValue: 10,
-        hint: 'Slows down heat escaping into the blizzard.',
+        id: 'e2',
+        from: 'anxiety',
+        to: 'withdrawals',
+        polarity: 'same',
+        curve: 22,
+        explanation: 'More anxious customers rush to pull their cash out (+).',
+      },
+      {
+        id: 'e3',
+        from: 'withdrawals',
+        to: 'lines',
+        polarity: 'same',
+        mystery: true,
+        curve: 22,
+        explanation: 'A surge in withdrawals creates long lines outside branches (+).',
+      },
+      {
+        id: 'e4',
+        from: 'lines',
+        to: 'rumors',
+        polarity: 'same',
+        curve: -22,
+        explanation: 'Photos of long bank lines go viral, sparking even more panic posts (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const gain = num(values, 'gain', 0.15);
-      const insulation = num(values, 'insulation', 10);
-      const setpoint = 25;
-      const lossRate = 0.16 * (1 - insulation / 100);
-      const points: SimulationPoint[] = [];
-      let temp = 24;
-      for (let t = 0; t <= 30; t++) {
-        const ambient = t >= 10 ? -5 : 10;
-        const heatLoss = (temp - ambient) * lossRate;
-        const heater = Math.max(0, (setpoint - temp) * gain);
-        points.push({
-          step: t,
-          stock: temp,
-          inflow: heater,
-          outflow: heatLoss,
-          secondary: ambient,
-          eventLabel: t === 10 ? 'Blizzard (−5°C)' : undefined,
-        });
-        temp = clamp(temp + heater - heatLoss, 0, 42);
-      }
-      return evaluateTargetZone(points, LEVELS[4].targetZone, {
-        dangerMax: 38,
-        successMessage: 'Blizzard defeated! Strong balancing feedback + insulation kept the plants cozy.',
-        tooLowMessage: 'The blizzard dragged the temperature below 20°C! Boost Heater Gain or Insulation.',
-        tooHighMessage: 'Overheated! Ease back slightly.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Panic Spiral (R)', x: 300, y: 168 },
+    interventions: [
+      {
+        id: 'lock-doors',
+        title: 'Quietly Limit Withdrawals to $100',
+        description: 'Slow down cash leaving the vault by restricting payouts.',
+        depth: 'event',
+        depthLabel: 'Symptom Block',
+        shortTerm: 'Cash leaves the vault more slowly today.',
+        longTerm: 'Customers see locked limits as proof the bank is broke — panic explodes!',
+        nodeOutcomes: { rumors: 'worse', anxiety: 'worse', withdrawals: 'worse', lines: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Restricting withdrawals validates the rumor and supercharges depositor anxiety.',
+      },
+      {
+        id: 'ignore',
+        title: 'Say Nothing & Wait It Out',
+        description: 'Avoid commenting so you don’t draw attention to the rumor.',
+        depth: 'pattern',
+        depthLabel: 'Passive Wait',
+        shortTerm: 'No official news cycle for a few hours.',
+        longTerm: 'Information vacuum lets viral speculation run unchecked until cash runs dry.',
+        nodeOutcomes: { rumors: 'worse', anxiety: 'worse', withdrawals: 'worse', lines: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Reinforcing loops grow exponentially when left uncountered by a balancing force.',
+      },
+      {
+        id: 'insurance',
+        title: 'Credible Deposit Insurance + Transparent Reserve Proof',
+        description: 'Guarantee deposits via central backstop (FDIC-style) and publish verified liquidity openly.',
+        depth: 'mental-model',
+        depthLabel: 'Trust Structure',
+        shortTerm: 'Directly addresses the fear driving the loop.',
+        longTerm: 'Depositors know their money is safe regardless of rumors — lines vanish and the loop dies.',
+        nodeOutcomes: { rumors: 'better', anxiety: 'better', withdrawals: 'better', lines: 'better' },
+        isHighLeverage: true,
+        verdict: 'Deposit insurance changes the underlying mental model ("I must beat the crowd") that fuels bank runs!',
+      },
+    ],
   },
 
   // =========================================================================
-  // CHAPTER 3: REINFORCING LOOPS (R) — THE NEIGHBORHOOD BAKERY
+  // CHAPTER 3: BOUNDARIES, DELAYS & SHARED SYSTEMS
   // =========================================================================
   {
     id: 6,
     chapter: 3,
-    chapterTitle: 'Reinforcing Loops (R)',
-    title: 'Word of Mouth',
-    concept: 'Reinforcing Feedback (R)',
-    theme: 'bakery',
-    stockName: 'Regular Customers',
-    stockUnit: 'fans',
-    timeUnit: 'wk',
-    totalSteps: 25,
-    yMin: 0,
-    yMax: 150,
-    initialStock: 10,
-    intro:
-      'You just opened a sourdough bakery with 10 regulars. Each week, 8% drift away — unless happy regulars bring their friends! Wire a Reinforcing Loop (R) to spark exponential growth.',
-    goalText: 'Wire the referral loop and tune the referral rate to reach 80–135 regulars by weeks 22–25.',
-    insight:
-      'Reinforcing loops (R) compound: the bigger the stock, the bigger the inflow. That produces the classic upward-curving exponential hockey stick!',
-    hint: 'Wire "Reinforcing (+)" so customers bring more customers, then set Referral Rate around 16–18%.',
-    targetZone: { startStep: 22, endStep: 25, min: 80, max: 135, label: 'Thriving Bakery (80–135)' },
-    dangerMax: 148,
-    controls: [
+    chapterTitle: 'Boundaries & Shared Systems',
+    title: 'The Highway Paradox',
+    archetype: 'Induced Demand',
+    mystery:
+      'A city spends $1 billion widening a jammed highway from 4 lanes to 8 lanes. Traffic flows smoothly for six months — then congestion returns just as bad as before!',
+    mapPrompt:
+      'Map the "?" links to see how a balancing loop of "induced demand" refills wider roads.',
+    intervenePrompt:
+      'Test which intervention actually solves congestion over the long term.',
+    hint: 'More road capacity initially REDUCES traffic congestion (−). Less congestion makes driving faster, which attracts MORE car commuters (so Congestion → Car Commuting is OPPOSITE −).',
+    takeaway:
+      'System Boundaries & Induced Demand: If your mental boundary stops at asphalt, widening roads looks obvious. Zoom out to include human behavior, and you see that faster roads attract more cars!',
+    nodes: [
+      { id: 'lanes', label: 'Highway\nLanes', x: 115, y: 85, icon: '🛣️', role: 'driver' },
+      { id: 'congestion', label: 'Traffic\nCongestion', x: 475, y: 85, icon: '🚗', role: 'symptom' },
+      { id: 'drivers', label: 'Car Commuting\n& Sprawl', x: 475, y: 255, icon: '🏘️', role: 'hidden' },
+      { id: 'pressure', label: 'Public Demand\nfor Relief', x: 115, y: 255, icon: '📣', role: 'driver' },
+    ],
+    edges: [
       {
-        kind: 'loop',
-        id: 'referralLoop',
-        label: 'Customers → Word of Mouth',
-        fromLabel: 'Regulars',
-        toLabel: 'New Fans',
-        allowed: ['off', 'balancing', 'reinforcing'],
-        defaultValue: 'off',
+        id: 'e1',
+        from: 'lanes',
+        to: 'congestion',
+        polarity: 'opposite',
+        mystery: true,
+        curve: -22,
+        explanation: 'Adding lanes temporarily REDUCES congestion (−).',
       },
       {
-        kind: 'slider',
-        id: 'referralRate',
-        label: 'Referral Strength',
-        unit: '%/wk',
-        min: 0,
-        max: 26,
-        step: 1,
-        defaultValue: 10,
+        id: 'e2',
+        from: 'congestion',
+        to: 'drivers',
+        polarity: 'opposite',
+        mystery: true,
+        delayed: true,
+        curve: 22,
+        explanation: 'Lower congestion makes driving attractive, increasing car commuting & suburban sprawl (−).',
+      },
+      {
+        id: 'e3',
+        from: 'drivers',
+        to: 'congestion',
+        polarity: 'same',
+        curve: -28,
+        explanation: 'More cars on the road drives traffic congestion right back UP (+).',
+      },
+      {
+        id: 'e4',
+        from: 'congestion',
+        to: 'pressure',
+        polarity: 'same',
+        curve: 20,
+        explanation: 'Worse traffic fuels voter anger and pressure for road projects (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const mode = loop(values, 'referralLoop', 'off');
-      const rate = num(values, 'referralRate', 10) / 100;
-      const points: SimulationPoint[] = [];
-      let fans = 10;
-      for (let t = 0; t <= 25; t++) {
-        const churn = fans * 0.08;
-        let referrals = 0;
-        if (mode === 'reinforcing') {
-          referrals = fans * rate;
-        } else if (mode === 'balancing') {
-          referrals = Math.max(0, (30 - fans) * rate);
-        }
-        points.push({ step: t, stock: fans, inflow: referrals, outflow: churn });
-        fans = clamp(fans + referrals - churn, 0, 155);
-      }
-      return evaluateTargetZone(points, LEVELS[5].targetZone, {
-        dangerMax: 148,
-        successMessage: 'Croissants are flying off the shelves! Classic reinforcing exponential growth.',
-        tooLowMessage:
-          mode !== 'reinforcing'
-            ? 'Without a Reinforcing (+) loop, word of mouth cannot compound! Wire Reinforcing (+).'
-            : 'Growing too slowly to hit 80 regulars — bump up the Referral Strength.',
-        tooHighMessage: 'Whoa — lines out the block! Exponential growth overshot 148 capacity. Dial back the rate slightly.',
-      });
-    },
+    loopBadge: { type: 'B', label: 'Induced Demand (B)', x: 300, y: 170 },
+    interventions: [
+      {
+        id: 'widen-again',
+        title: 'Add 2 More Express Lanes',
+        description: 'Spend another $800M expanding the highway to 10 lanes.',
+        depth: 'event',
+        depthLabel: 'Parameter Tweak',
+        shortTerm: 'Commutes are 15 minutes faster for the first 6 months.',
+        longTerm: 'More people move farther out and switch from buses to cars — 10 lanes jam up too!',
+        nodeOutcomes: { lanes: 'neutral', congestion: 'worse', drivers: 'worse', pressure: 'worse' },
+        isHighLeverage: false,
+        verdict: 'You fell for induced demand! Trying to build your way out of traffic is like loosening your belt to cure obesity.',
+      },
+      {
+        id: 'sync-lights',
+        title: 'AI Traffic Light Timing',
+        description: 'Optimize ramp meters and exit signals by 8%.',
+        depth: 'pattern',
+        depthLabel: 'Efficiency Tune',
+        shortTerm: 'Slightly smoother merges at rush hour.',
+        longTerm: 'Modest capacity gains quickly fill up with induced car trips.',
+        nodeOutcomes: { lanes: 'neutral', congestion: 'neutral', drivers: 'worse', pressure: 'neutral' },
+        isHighLeverage: false,
+        verdict: 'Nice optimization, but small parameter tweaks don’t shift the mode-choice structure.',
+      },
+      {
+        id: 'transit-pricing',
+        title: 'Dedicated Rail/Bus Lanes + Congestion Pricing',
+        description: 'Give commuters a fast, traffic-proof transit alternative and price peak highway space.',
+        depth: 'structure',
+        depthLabel: 'Structure & Rules',
+        shortTerm: 'Debated at first, while frequent transit service launches.',
+        longTerm: 'Mode shift pulls thousands of cars off the road permanently — both transit and highways flow freely!',
+        nodeOutcomes: { lanes: 'better', congestion: 'better', drivers: 'better', pressure: 'better' },
+        isHighLeverage: true,
+        verdict: 'High-leverage structural shift! You expanded the system boundary from "cars" to "moving people."',
+      },
+    ],
   },
 
   {
     id: 7,
     chapter: 3,
-    chapterTitle: 'Reinforcing Loops (R)',
-    title: 'Cross the Tipping Point',
-    concept: 'Virtuous vs. Vicious Cycle',
-    theme: 'bakery',
-    stockName: 'Regular Customers',
-    stockUnit: 'fans',
-    timeUnit: 'wk',
-    totalSteps: 28,
-    yMin: 0,
-    yMax: 150,
-    initialStock: 20,
-    intro:
-      'A rival café opened nearby, pulling away 3 regulars every week plus 6% natural churn. Right now the bakery is trapped in a vicious downward spiral. Push the reinforcing loop past the tipping point!',
-    goalText: 'Flip decline into growth and reach 75–145 regulars during weeks 24–28 without collapsing to 0.',
-    insight:
-      'Reinforcing loops work in BOTH directions: if outflow beats inflow, you spiral down; cross the tipping point where inflow beats outflow, and growth takes off!',
-    hint: 'Boost Referral Strength (around 15–20%) and turn up Loyalty Card (30–50%) so net growth turns positive right from week 0.',
-    targetZone: { startStep: 24, endStep: 28, min: 75, max: 145, label: 'Self-Sustaining (75–145)' },
-    dangerMin: 1,
-    controls: [
+    chapterTitle: 'Boundaries & Shared Systems',
+    title: 'The Shared Bay',
+    archetype: 'Tragedy of the Commons',
+    mystery:
+      'Six local fisheries share one rich bay. Each captain rationally adds extra boats to maximize their own catch — and three years later, the fish population collapses for everyone!',
+    mapPrompt:
+      'Diagnose the "?" links showing how individual gain collides with a shared finite resource.',
+    intervenePrompt:
+      'How do you protect a shared resource without relying on wishful thinking?',
+    hint: 'Higher total harvest REDUCES the shared fish population (−). Smaller fish population means LESS catch per boat (so Fish Population → Catch per Boat is SAME +).',
+    takeaway:
+      'Tragedy of the Commons: When individual actors get 100% of the benefit of taking more while sharing the cost of depletion, local rationality creates collective ruin.',
+    nodes: [
+      { id: 'effort', label: 'Individual\nFishing Effort', x: 115, y: 85, icon: '⛵', role: 'driver' },
+      { id: 'harvest', label: 'Total Bay\nHarvest', x: 475, y: 85, icon: '🎣', role: 'hidden' },
+      { id: 'fish', label: 'Shared Fish\nPopulation', x: 475, y: 255, icon: '🐟', role: 'symptom' },
+      { id: 'yield', label: 'Catch per\nBoat', x: 115, y: 255, icon: '📦', role: 'hidden' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'referralRate',
-        label: 'Referral Strength (R)',
-        unit: '%/wk',
-        min: 5,
-        max: 28,
-        step: 1,
-        defaultValue: 10,
+        id: 'e1',
+        from: 'effort',
+        to: 'harvest',
+        polarity: 'same',
+        curve: -22,
+        explanation: 'More boats and nets across the fleet increases total bay harvest (+).',
       },
       {
-        kind: 'slider',
-        id: 'loyalty',
-        label: 'Loyalty Card (Cuts Churn)',
-        unit: '%',
-        min: 0,
-        max: 60,
-        step: 10,
-        defaultValue: 0,
+        id: 'e2',
+        from: 'harvest',
+        to: 'fish',
+        polarity: 'opposite',
+        mystery: true,
+        delayed: true,
+        curve: 22,
+        explanation: 'Higher total harvest depletes the shared fish stock (−).',
+      },
+      {
+        id: 'e3',
+        from: 'fish',
+        to: 'yield',
+        polarity: 'same',
+        mystery: true,
+        curve: 22,
+        explanation: 'Healthier fish populations yield higher catch per boat (and fewer fish mean lower yield) (+).',
+      },
+      {
+        id: 'e4',
+        from: 'yield',
+        to: 'effort',
+        polarity: 'opposite',
+        curve: -22,
+        explanation: 'When catch per boat drops, captains scramble to add even more nets to keep income steady (−).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const rate = num(values, 'referralRate', 10) / 100;
-      const loyalty = num(values, 'loyalty', 0) / 100;
-      const points: SimulationPoint[] = [];
-      let fans = 20;
-      for (let t = 0; t <= 28; t++) {
-        const inflow = fans * rate * Math.max(0.15, 1 - fans / 170);
-        const outflow = (3 + fans * 0.06) * (1 - loyalty * 0.7);
-        points.push({ step: t, stock: fans, inflow, outflow });
-        fans = clamp(fans + inflow - outflow, 0, 150);
-      }
-      return evaluateTargetZone(points, LEVELS[6].targetZone, {
-        dangerMin: 1,
-        successMessage: 'Tipping point crossed! You flipped a vicious decline into a virtuous growth cycle.',
-        tooLowMessage: 'Not quite enough momentum to reach 75 regulars — raise referrals or loyalty.',
-        tooHighMessage: 'Reached max neighborhood capacity! Trim referrals slightly.',
-        collapsedMessage: 'Vicious cycle! Outflow beat inflow and the bakery emptied out. Raise referrals & loyalty.',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Commons Drain (R)', x: 295, y: 170 },
+    interventions: [
+      {
+        id: 'posters',
+        title: 'Ask Captains to Voluntarily Fish Less',
+        description: 'Hang "Save Our Bay" posters at the dock urging voluntary restraint.',
+        depth: 'event',
+        depthLabel: 'Exhortation',
+        shortTerm: 'Two conscientious captains cut back this month.',
+        longTerm: 'Others scoop up the extra fish; honest captains lose money and resume full fishing.',
+        nodeOutcomes: { effort: 'worse', harvest: 'worse', fish: 'worse', yield: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Voluntary appeals fail in a Commons trap because free-riders capture the gains.',
+      },
+      {
+        id: 'subsidies',
+        title: 'Subsidize Fuel for Struggling Boats',
+        description: 'Help captains stay profitable by lowering fuel costs.',
+        depth: 'pattern',
+        depthLabel: 'Symptom Relief',
+        shortTerm: 'Captains breathe a sigh of relief this season.',
+        longTerm: 'Cheaper fuel makes it profitable to keep fishing an almost-empty bay until total collapse!',
+        nodeOutcomes: { effort: 'worse', harvest: 'worse', fish: 'worse', yield: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Subsidizing extraction accelerates ecological collapse.',
+      },
+      {
+        id: 'co-op-quotas',
+        title: 'Shared Science-Based Catch Quotas (Ostrom Rules)',
+        description: 'Co-govern the bay: tie seasonal catch limits directly to fish population counts with transparent monitoring.',
+        depth: 'structure',
+        depthLabel: 'Governance Feedback',
+        shortTerm: 'Fleet caps catch slightly this year so spawning stocks recover.',
+        longTerm: 'Fish stock rebounds to peak regeneration — every captain enjoys steady, prosperous harvests for decades!',
+        nodeOutcomes: { effort: 'better', harvest: 'better', fish: 'better', yield: 'better' },
+        isHighLeverage: true,
+        verdict: 'Elinor Ostrom’s Nobel-winning insight: wire a shared balancing feedback loop directly from resource health to harvest rules!',
+      },
+    ],
   },
 
-  // =========================================================================
-  // CHAPTER 4: DELAYS & OSCILLATION — THE SHOWER & SUPPLY CHAIN
-  // =========================================================================
   {
     id: 8,
-    chapter: 4,
-    chapterTitle: 'Delays & Oscillation',
-    title: 'The Impatient Shower',
-    concept: 'Delays + Aggression = Oscillation',
-    theme: 'shower',
-    stockName: 'Shower Temp',
-    stockUnit: '°C',
-    timeUnit: 'sec',
-    totalSteps: 36,
-    yMin: 15,
-    yMax: 65,
-    initialStock: 24,
-    intro:
-      'Ever stepped into a hotel shower where the hot water takes 3 seconds to travel up the pipe? Crank the knob impatiently and you bounce wildly between freezing cold and scalding hot!',
-    goalText: 'Tame the oscillation so the shower settles smoothly between 37–43°C during seconds 18–36.',
-    insight:
-      'A balancing loop WITH a delay oscillates whenever you react faster than the delay! Slowing your reaction speed (patience) lets the delayed pipe catch up smoothly.',
-    hint: 'You cannot change the 3-second pipe delay here — turn DOWN your Reaction Speed (around 0.15–0.22) so you stop overshooting!',
-    targetZone: { startStep: 18, endStep: 36, min: 37, max: 43, label: 'Just Right (37–43°C)' },
-    controls: [
+    chapter: 3,
+    chapterTitle: 'Boundaries & Shared Systems',
+    title: 'The Discount Death Spiral',
+    archetype: 'Eroding Goals',
+    mystery:
+      'Whenever a retail brand misses its monthly revenue target, it runs a 40% flash sale. Sales spike for a weekend — then full-price demand dries up and it needs discounts EVERY month!',
+    mapPrompt:
+      'Map the "?" links to uncover how short-term discounting trains customers to wait.',
+    intervenePrompt:
+      'Break the eroding-goals cycle and restore healthy full-price demand.',
+    hint: 'More frequent flash sales trains MORE customers to wait for deals (+). More customers waiting for deals REDUCES full-price demand (−).',
+    takeaway:
+      'Eroding Goals & Addiction: Repeatedly lowering your standard (or price) to hit short-term numbers re-trains the surrounding system to expect the crutch.',
+    nodes: [
+      { id: 'gap', label: 'Monthly\nRevenue Gap', x: 115, y: 170, icon: '📉', role: 'symptom' },
+      { id: 'discount', label: '40% Flash\nDiscounts', x: 300, y: 74, icon: '🏷️', role: 'driver' },
+      { id: 'waiting', label: 'Customers\nWaiting for Sales', x: 485, y: 170, icon: '⏳', role: 'hidden' },
+      { id: 'fullprice', label: 'Full-Price\nDemand', x: 300, y: 266, icon: '🛍️', role: 'hidden' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'reaction',
-        label: 'Knob Reaction Speed',
-        unit: 'x',
-        min: 0.05,
-        max: 0.65,
-        step: 0.05,
-        defaultValue: 0.55,
-        hint: 'How aggressively you twist the faucet when water feels off-target.',
+        id: 'e1',
+        from: 'gap',
+        to: 'discount',
+        polarity: 'same',
+        curve: -20,
+        explanation: 'A bigger revenue shortfall tempts leadership to launch flash discounts (+).',
       },
       {
-        kind: 'slider',
-        id: 'delay',
-        label: 'Hot Pipe Delay',
-        unit: 'sec',
-        min: 1,
-        max: 5,
-        step: 1,
-        defaultValue: 3,
-        locked: true,
-        hint: 'Fixed plumbing delay between turning the knob and feeling the water.',
+        id: 'e2',
+        from: 'discount',
+        to: 'waiting',
+        polarity: 'same',
+        mystery: true,
+        delayed: true,
+        curve: -20,
+        explanation: 'Frequent flash sales teach shoppers to hold off and wait for the next promo (+).',
+      },
+      {
+        id: 'e3',
+        from: 'waiting',
+        to: 'fullprice',
+        polarity: 'opposite',
+        mystery: true,
+        curve: -20,
+        explanation: 'More shoppers waiting for deals REDUCES everyday full-price purchases (−).',
+      },
+      {
+        id: 'e4',
+        from: 'fullprice',
+        to: 'gap',
+        polarity: 'opposite',
+        curve: -20,
+        explanation: 'Lower full-price demand widens the monthly revenue gap (−).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const reaction = num(values, 'reaction', 0.55);
-      const delay = 3;
-      const target = 40;
-      const points: SimulationPoint[] = [];
-      const pipe: number[] = Array(delay).fill(24);
-      let valveTemp = 24;
-
-      for (let t = 0; t <= 36; t++) {
-        const feltTemp = pipe[0];
-        const gap = target - feltTemp;
-        const nextValve = clamp(valveTemp + gap * reaction, 16, 64);
-        points.push({
-          step: t,
-          stock: feltTemp,
-          inflow: Math.max(0, nextValve - valveTemp),
-          outflow: Math.max(0, valveTemp - nextValve),
-          secondary: nextValve,
-        });
-        valveTemp = nextValve;
-        pipe.shift();
-        pipe.push(valveTemp);
-      }
-      return evaluateTargetZone(points, LEVELS[7].targetZone, {
-        maxOscillation: 4,
-        successMessage: 'Ah, blissful warm water! Patience damped the delayed feedback loop.',
-        tooLowMessage: 'Too slow to warm up by second 18 — nudge Reaction Speed up slightly.',
-        tooHighMessage: 'Scalding hot! Turn down Reaction Speed so you stop overshooting.',
-        oscillatingMessage: 'Scalding → freezing → scalding! Your reactions are faster than the 3s pipe delay. Slow down!',
-      });
-    },
+    loopBadge: { type: 'R', label: 'Discount Trap (R)', x: 300, y: 170 },
+    interventions: [
+      {
+        id: '50-off',
+        title: 'Run a 50% Mega-Sale',
+        description: 'Go even deeper on discounts to hit this quarter’s numbers.',
+        depth: 'event',
+        depthLabel: 'Bigger Crutch',
+        shortTerm: 'Weekend revenue spikes!',
+        longTerm: 'Margins evaporate and nobody ever pays full price again.',
+        nodeOutcomes: { gap: 'worse', discount: 'worse', waiting: 'worse', fullprice: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Classic addiction escalation — the dose keeps rising while baseline health falls.',
+      },
+      {
+        id: 'fake-msrp',
+        title: 'Inflate List Prices Before Discounting',
+        description: 'Mark items up first so 40% off equals the original price.',
+        depth: 'pattern',
+        depthLabel: 'Cosmetic Trick',
+        shortTerm: 'Margins recover briefly.',
+        longTerm: 'Customers spot the gimmick, trust erodes, and brand loyalty tanks.',
+        nodeOutcomes: { gap: 'worse', discount: 'neutral', waiting: 'worse', fullprice: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Gaming perceptions erodes trust — a vital slow-moving stock in any business.',
+      },
+      {
+        id: 'value-cadence',
+        title: 'End Flash Sales & Invest in Product Value + Predictable Annual Sale',
+        description: 'Hold firm on honest everyday pricing, invest in quality/loyalty perks, and accept a 1-quarter reset.',
+        depth: 'mental-model',
+        depthLabel: 'Hold the Goal',
+        shortTerm: 'Month 1 feels quieter as deal-hunters test whether another flash sale is coming.',
+        longTerm: 'Shoppers trust everyday prices again; full-price demand and healthy margins steadily return!',
+        nodeOutcomes: { gap: 'better', discount: 'better', waiting: 'better', fullprice: 'better' },
+        isHighLeverage: true,
+        verdict: 'Holding the goal steady through the transition delay breaks the Eroding Goals archetype!',
+      },
+    ],
   },
 
+  // =========================================================================
+  // CHAPTER 4: THE ICEBERG MODEL & LEVERAGE POINTS
+  // =========================================================================
   {
     id: 9,
     chapter: 4,
-    chapterTitle: 'Delays & Oscillation',
-    title: 'Shorten the Pipeline',
-    concept: 'Reducing System Delays',
-    theme: 'bakery',
-    stockName: 'Flour Inventory',
-    stockUnit: 'bags',
-    timeUnit: 'day',
-    totalSteps: 36,
-    yMin: 0,
-    yMax: 110,
-    initialStock: 25,
-    intro:
-      'Your bakery orders flour from a distant mill with a 5-day shipping delay. By the time big panic orders arrive, the storeroom overflows — classic supply-chain bullwhip oscillation!',
-    goalText: 'Switch to a closer mill (shorter delay) and tune ordering so inventory stays 42–62 bags from day 14–36.',
-    insight:
-      'Shortening information or material delays is one of the highest-leverage ways to stabilize an oscillating system without sacrificing responsiveness.',
-    hint: 'Cut Shipping Delay down to 1–2 days and keep Order Aggression moderate (0.25–0.35).',
-    targetZone: { startStep: 14, endStep: 36, min: 42, max: 62, label: 'Healthy Stock (42–62)' },
-    dangerMax: 105,
-    dangerMin: 2,
-    controls: [
+    chapterTitle: 'Iceberg & Leverage Points',
+    title: 'The Hospital ER Bottleneck',
+    archetype: 'Whole-System Bottleneck',
+    mystery:
+      'Emergency Room wait times have doubled. The hospital hired 4 extra ER triage nurses — yet patients are STILL stuck on hallway stretchers for hours! Why?',
+    mapPrompt:
+      'Map the "?" links across department boundaries to spot the true bottleneck.',
+    intervenePrompt:
+      'Choose where to intervene based on the whole-hospital system map.',
+    hint: 'More discharge delays REDUCE available inpatient beds (−). Fewer available inpatient beds INCREASE ER boarding & crowding (so Beds → ER Crowding is OPPOSITE −).',
+    takeaway:
+      'Whole-System View (Theory of Constraints): Optimizing one silo (ER triage) cannot improve flow when the real constraint sits downstream (hospital bed discharge).',
+    nodes: [
+      { id: 'discharge', label: 'Ward Discharge\nDelays', x: 115, y: 85, icon: '📋', role: 'hidden' },
+      { id: 'beds', label: 'Available\nWard Beds', x: 475, y: 85, icon: '🛏️', role: 'hidden' },
+      { id: 'crowding', label: 'ER Hallway\nCrowding', x: 475, y: 255, icon: '🏥', role: 'symptom' },
+      { id: 'wait', label: 'ER Patient\nWait Time', x: 115, y: 255, icon: '⌛', role: 'symptom' },
+    ],
+    edges: [
       {
-        kind: 'slider',
-        id: 'delay',
-        label: 'Mill Shipping Delay',
-        unit: 'days',
-        min: 1,
-        max: 5,
-        step: 1,
-        defaultValue: 5,
+        id: 'e1',
+        from: 'discharge',
+        to: 'beds',
+        polarity: 'opposite',
+        mystery: true,
+        curve: -22,
+        explanation: 'Paperwork & transport delays in discharging healthy patients REDUCE open ward beds (−).',
       },
       {
-        kind: 'slider',
-        id: 'orderGain',
-        label: 'Order Aggression',
-        unit: 'x',
-        min: 0.1,
-        max: 0.6,
-        step: 0.05,
-        defaultValue: 0.45,
+        id: 'e2',
+        from: 'beds',
+        to: 'crowding',
+        polarity: 'opposite',
+        mystery: true,
+        curve: 22,
+        explanation: 'More open ward beds lets admitted ER patients move upstairs, REDUCING ER crowding (−).',
+      },
+      {
+        id: 'e3',
+        from: 'crowding',
+        to: 'wait',
+        polarity: 'same',
+        curve: 22,
+        explanation: 'When ER bays are filled with boarded patients waiting for ward beds, new patient wait times soar (+).',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const delay = Math.round(num(values, 'delay', 5));
-      const orderGain = num(values, 'orderGain', 0.45);
-      const target = 52;
-      const dailyUse = 8;
-      const pipeline: number[] = Array(delay).fill(dailyUse);
-      const points: SimulationPoint[] = [];
-      let stock = 25;
-
-      for (let t = 0; t <= 36; t++) {
-        const arriving = pipeline[0];
-        const order = clamp(dailyUse + (target - stock) * orderGain, 0, 35);
-        points.push({ step: t, stock, inflow: arriving, outflow: dailyUse });
-        stock = clamp(stock + arriving - dailyUse, 0, 110);
-        pipeline.shift();
-        pipeline.push(order);
-      }
-      return evaluateTargetZone(points, LEVELS[8].targetZone, {
-        dangerMax: 105,
-        dangerMin: 2,
-        maxOscillation: 12,
-        successMessage: 'Smooth shelves! Shortening the delay eliminated the bullwhip effect.',
-        tooLowMessage: 'Inventory is running low — shorten the delay or nudge ordering up.',
-        tooHighMessage: 'Flour bags piled to the ceiling! Shorten the shipping delay and ease order aggression.',
-        oscillatingMessage: 'Bullwhip oscillation! Long shipping delays make orders arrive right when you no longer need them.',
-        collapsedMessage: 'Ran completely out of flour! Shorten the shipping delay.',
-      });
-    },
+    loopBadge: { type: 'B', label: 'Downstream Flow', x: 295, y: 170 },
+    interventions: [
+      {
+        id: 'more-triage',
+        title: 'Hire More ER Triage Nurses',
+        description: 'Speed up initial check-in at the ER front desk.',
+        depth: 'event',
+        depthLabel: 'Local Silo Fix',
+        shortTerm: 'Patients get checked in 5 minutes faster.',
+        longTerm: 'They still wait 4 hours in the hallway because no upstairs ward beds are open!',
+        nodeOutcomes: { discharge: 'neutral', beds: 'neutral', crowding: 'worse', wait: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Optimizing a non-bottleneck just moves the queue 10 feet forward.',
+      },
+      {
+        id: 'bigger-waiting',
+        title: 'Expand the ER Waiting Room',
+        description: 'Add 40 more chairs and TVs so waiting feels nicer.',
+        depth: 'pattern',
+        depthLabel: 'Comfort Buffer',
+        shortTerm: 'Waiting room looks less cramped.',
+        longTerm: 'Actual wait times and medical delays don’t improve at all.',
+        nodeOutcomes: { discharge: 'neutral', beds: 'neutral', crowding: 'neutral', wait: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Enlarging a buffer hides the symptom without fixing the system flow.',
+      },
+      {
+        id: 'morning-discharge',
+        title: 'Streamline Morning Ward Discharges & Care Coordination',
+        description: 'Clear pharmacy/transport paperwork by 10 AM so upstairs beds open before the afternoon ER rush.',
+        depth: 'structure',
+        depthLabel: 'System Bottleneck',
+        shortTerm: 'Requires cross-department teamwork between wards, pharmacy, and ER.',
+        longTerm: 'Upstairs beds open hours earlier, ER boarding clears, and ER wait times drop dramatically!',
+        nodeOutcomes: { discharge: 'better', beds: 'better', crowding: 'better', wait: 'better' },
+        isHighLeverage: true,
+        verdict: 'True systems thinking! The cause of a problem in one department often lives in another department.',
+      },
+    ],
   },
 
-  // =========================================================================
-  // CHAPTER 5: SYSTEM ARCHETYPES & LEVERAGE — FOREST, COMMONS & CITY
-  // =========================================================================
   {
     id: 10,
-    chapter: 5,
-    chapterTitle: 'Archetypes & Leverage',
-    title: 'Limits to Growth',
-    concept: 'S-Curve (R + B Loops)',
-    theme: 'forest',
-    stockName: 'Meadow Rabbits',
-    stockUnit: 'rabbits',
-    timeUnit: 'mo',
-    totalSteps: 36,
-    yMin: 0,
-    yMax: 140,
-    initialStock: 10,
-    intro:
-      'In nature, no reinforcing loop grows forever. Rabbits multiply exponentially (R), until limited meadow grass activates a Balancing Loop (B) that caps population — forming an S-curve!',
-    goalText: 'Wire the Carrying Capacity (B) loop and tune Birth Rate so rabbits settle at 75–98 during months 18–36.',
-    insight:
-      'The "Limits to Growth" archetype pairs an accelerating R-loop with a braking B-loop. Early on R dominates (fast rise); near carrying capacity, B takes over (gentle S-curve plateau).',
-    hint: 'Wire Carrying Capacity to "Balancing (−)" and set Birth Rate around 25–35%/mo.',
-    targetZone: { startStep: 18, endStep: 36, min: 75, max: 98, label: 'Sustainable S-Curve (75–98)' },
-    dangerMax: 125,
-    controls: [
+    chapter: 4,
+    chapterTitle: 'Iceberg & Leverage Points',
+    title: 'The Plastic Waste Illusion',
+    archetype: 'Leverage Points (Iceberg)',
+    mystery:
+      'A city spends millions on "Please Recycle!" posters and blue bins, yet landfill plastic keeps climbing every year. Where is the deepest leverage point on the Iceberg?',
+    mapPrompt:
+      'Map the "?" causal links to see why downstream recycling struggles against upstream production.',
+    intervenePrompt:
+      'Compare surface nudges against structural & paradigm-level leverage points.',
+    hint: 'More single-use packaging creates MORE total plastic waste (+). Higher recycling rates REDUCE the share going to landfills (−), unless total packaging grows even faster!',
+    takeaway:
+      'Donella Meadows’ Leverage Points: Surface nudges (posters) have low leverage. Changing system rules, incentives (producer responsibility), and upstream design goals transforms the entire system!',
+    nodes: [
+      { id: 'packaging', label: 'Single-Use\nPackaging', x: 115, y: 85, icon: '📦', role: 'driver' },
+      { id: 'waste', label: 'Total Plastic\nWaste', x: 475, y: 85, icon: '🗑️', role: 'symptom' },
+      { id: 'recycle', label: 'Recycling\nRecovery', x: 115, y: 255, icon: '♻️', role: 'driver' },
+      { id: 'landfill', label: 'Landfill &\nOcean Plastic', x: 475, y: 255, icon: '🌊', role: 'symptom' },
+    ],
+    edges: [
       {
-        kind: 'loop',
-        id: 'capacityLoop',
-        label: 'Grass Limit → Birth Brake',
-        fromLabel: 'Meadow Grass',
-        toLabel: 'Growth Rate',
-        allowed: ['off', 'balancing'],
-        defaultValue: 'off',
+        id: 'e1',
+        from: 'packaging',
+        to: 'waste',
+        polarity: 'same',
+        mystery: true,
+        curve: -22,
+        explanation: 'More cheap single-use packaging directly increases total plastic waste (+).',
       },
       {
-        kind: 'slider',
-        id: 'birthRate',
-        label: 'Rabbit Birth Rate (R)',
-        unit: '%/mo',
-        min: 10,
-        max: 55,
-        step: 5,
-        defaultValue: 30,
+        id: 'e2',
+        from: 'waste',
+        to: 'landfill',
+        polarity: 'same',
+        curve: 22,
+        explanation: 'More total plastic waste increases what ends up in landfills and oceans (+).',
+      },
+      {
+        id: 'e3',
+        from: 'recycle',
+        to: 'landfill',
+        polarity: 'opposite',
+        mystery: true,
+        curve: 22,
+        explanation: 'Effective recycling diverts material away from landfills (−), though many plastics can’t be recycled.',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const hasCap = loop(values, 'capacityLoop', 'off') === 'balancing';
-      const r = num(values, 'birthRate', 30) / 100;
-      const K = 100;
-      const points: SimulationPoint[] = [];
-      let rabbits = 10;
-
-      for (let t = 0; t <= 36; t++) {
-        const deathRate = 0.04;
-        const effectiveGrowth = hasCap ? r * Math.max(0, 1 - rabbits / K) : r;
-        const births = rabbits * effectiveGrowth;
-        const deaths = rabbits * deathRate;
-        points.push({ step: t, stock: rabbits, inflow: births, outflow: deaths });
-        rabbits = clamp(rabbits + births - deaths, 0, 145);
-      }
-      return evaluateTargetZone(points, LEVELS[9].targetZone, {
-        dangerMax: 125,
-        successMessage: 'Textbook S-curve! Shifting dominance from R to B creates sustainable balance.',
-        tooLowMessage: 'Population grew too slowly — raise the Birth Rate slightly.',
-        tooHighMessage:
-          !hasCap
-            ? 'Unchecked exponential boom! Wire the Balancing (−) Grass Limit loop to cap growth.'
-            : 'Overshot carrying capacity! Lower the Birth Rate slightly.',
-      });
-    },
-  },
-
-  {
-    id: 11,
-    chapter: 5,
-    chapterTitle: 'Archetypes & Leverage',
-    title: 'Tragedy of the Commons',
-    concept: 'Shared Resource Governance',
-    theme: 'commons',
-    stockName: 'Lake Fish Stock',
-    stockUnit: 'fish',
-    timeUnit: 'yr',
-    totalSteps: 36,
-    yMin: 0,
-    yMax: 110,
-    initialStock: 80,
-    intro:
-      'Eight fishing boats share one crystal lake. Each boat catches fish independently with no feedback from the lake’s health — draining the commons to collapse! Add shared-stock quota feedback.',
-    goalText: 'Wire the Catch Quota (B) loop and tune Fleet Size so the lake sustains 50–82 fish from years 14–36.',
-    insight:
-      'A Tragedy of the Commons happens when private reinforcing loops harvest a shared stock without a balancing feedback loop tied to the stock’s condition.',
-    hint: 'Wire "Balancing (−)" for Shared Quota Feedback (boats throttle back when fish dip), and trim Fleet Size to 5–7 boats.',
-    targetZone: { startStep: 14, endStep: 36, min: 50, max: 82, label: 'Thriving Commons (50–82)' },
-    dangerMin: 8,
-    controls: [
+    loopBadge: { type: 'B', label: 'Upstream vs Downstream', x: 295, y: 170 },
+    interventions: [
       {
-        kind: 'loop',
-        id: 'quotaLoop',
-        label: 'Fish Stock → Catch Quota',
-        fromLabel: 'Lake Health',
-        toLabel: 'Boat Harvest',
-        allowed: ['off', 'balancing'],
-        defaultValue: 'off',
-        hint: 'When wired, boats automatically reduce catch whenever fish stock drops.',
+        id: 'posters',
+        title: 'Launch a Bigger "Recycle More!" Poster Campaign',
+        description: 'Put educational ads on buses reminding citizens to sort bins.',
+        depth: 'event',
+        depthLabel: 'Surface Nudge',
+        shortTerm: 'Public awareness ticks up for a few weeks.',
+        longTerm: 'Non-recyclable multi-layer packaging keeps growing; landfill volume still rises.',
+        nodeOutcomes: { packaging: 'worse', waste: 'worse', recycle: 'neutral', landfill: 'worse' },
+        isHighLeverage: false,
+        verdict: 'Low leverage! Asking individuals to sort downstream can’t outrun an unchecked upstream flood.',
       },
       {
-        kind: 'slider',
-        id: 'boats',
-        label: 'Active Fishing Boats',
-        unit: 'boats',
-        min: 2,
-        max: 10,
-        step: 1,
-        defaultValue: 8,
+        id: 'bigger-bins',
+        title: 'Buy Larger Sorting Machines',
+        description: 'Spend $10M upgrading city recycling plant throughput by 10%.',
+        depth: 'pattern',
+        depthLabel: 'Downstream Buffer',
+        shortTerm: 'Sorting plant runs a bit faster.',
+        longTerm: 'Still stuck with contaminated, unrecyclable packaging — taxpayers pay the bill.',
+        nodeOutcomes: { packaging: 'worse', waste: 'worse', recycle: 'better', landfill: 'neutral' },
+        isHighLeverage: false,
+        verdict: 'Better than posters, but still treating the problem at the very end of the pipe.',
+      },
+      {
+        id: 'epr-reuse',
+        title: 'Extended Producer Responsibility + Refillable Packaging Standards',
+        description: 'Make producers pay end-of-life costs for non-reusable packaging, shifting the design goal to refill/reuse.',
+        depth: 'mental-model',
+        depthLabel: 'Rules & System Goal',
+        shortTerm: 'Brands redesign packaging to avoid waste fees.',
+        longTerm: 'Single-use packaging drops sharply at the source, and landfill plastic plummets!',
+        nodeOutcomes: { packaging: 'better', waste: 'better', recycle: 'better', landfill: 'better' },
+        isHighLeverage: true,
+        verdict: 'Master Systems Thinker! Shifting rules and goals upstream is one of Donella Meadows’ highest leverage points.',
       },
     ],
-    simulate: (values: ControlValues) => {
-      const hasQuota = loop(values, 'quotaLoop', 'off') === 'balancing';
-      const boats = num(values, 'boats', 8);
-      const K = 100;
-      const points: SimulationPoint[] = [];
-      let fish = 80;
-
-      for (let t = 0; t <= 36; t++) {
-        const regen = 0.28 * fish * Math.max(0, 1 - fish / K);
-        const rawCatch = boats * 1.15;
-        const quotaFactor = hasQuota ? clamp((fish - 25) / 55, 0, 1) : 1;
-        const harvest = Math.min(fish, rawCatch * quotaFactor);
-        points.push({ step: t, stock: fish, inflow: regen, outflow: harvest });
-        fish = clamp(fish + regen - harvest, 0, 110);
-      }
-      return evaluateTargetZone(points, LEVELS[10].targetZone, {
-        dangerMin: 8,
-        successMessage: 'The commons is saved! Shared feedback protects the lake for every boat.',
-        tooLowMessage: 'Overfishing is shrinking the lake — wire the Catch Quota (−) loop or reduce boats.',
-        tooHighMessage: 'Fish population is healthy, though almost no fishing is happening — you can allow 5–7 boats with quotas.',
-        collapsedMessage: 'Tragedy of the Commons! The lake collapsed. Wire Catch Quota (−) feedback to tie harvest to stock health.',
-      });
-    },
-  },
-
-  {
-    id: 12,
-    chapter: 5,
-    chapterTitle: 'Archetypes & Leverage',
-    title: 'The Highway Paradox',
-    concept: 'Leverage Points & Induced Demand',
-    theme: 'traffic',
-    stockName: 'Traffic Congestion',
-    stockUnit: '%',
-    timeUnit: 'yr',
-    totalSteps: 36,
-    yMin: 0,
-    yMax: 100,
-    initialStock: 75,
-    intro:
-      'Final boss! City highways are 75% jammed. Watch what happens if you only add more Highway Lanes: congestion dips briefly, then Induced Demand attracts more drivers right back! Find the high-leverage point.',
-    goalText: 'Bring congestion down to 15–35% and hold it there from years 18–36.',
-    insight:
-      'Donella Meadows’ Leverage Points: tweaking a parameter (adding lanes) fights a reinforcing loop of induced demand. Changing system structure (wiring transit feedback) transforms the outcome permanently!',
-    hint: 'Adding lanes alone won’t work! Wire "Balancing (−)" for Congestion → Transit Mode Shift and invest 60–90% in Public Transit.',
-    targetZone: { startStep: 18, endStep: 36, min: 15, max: 35, label: 'Free-Flowing City (15–35%)' },
-    dangerMax: 98,
-    controls: [
-      {
-        kind: 'slider',
-        id: 'lanes',
-        label: 'Highway Lanes (Low Leverage)',
-        unit: 'lanes',
-        min: 2,
-        max: 8,
-        step: 1,
-        defaultValue: 4,
-        hint: 'Wider roads give quick relief, but trigger induced driving demand.',
-      },
-      {
-        kind: 'loop',
-        id: 'transitLoop',
-        label: 'Congestion → Transit Shift',
-        fromLabel: 'Traffic',
-        toLabel: 'Rail & Bikes',
-        allowed: ['off', 'balancing'],
-        defaultValue: 'off',
-        hint: 'High leverage: gives commuters a fast alternative whenever roads fill up.',
-      },
-      {
-        kind: 'slider',
-        id: 'transit',
-        label: 'Public Transit Investment',
-        unit: '%',
-        min: 0,
-        max: 100,
-        step: 10,
-        defaultValue: 10,
-      },
-    ],
-    simulate: (values: ControlValues) => {
-      const lanes = num(values, 'lanes', 4);
-      const hasTransitLoop = loop(values, 'transitLoop', 'off') === 'balancing';
-      const transitInv = num(values, 'transit', 10) / 100;
-      const points: SimulationPoint[] = [];
-
-      // Extra lanes give an immediate initial dip, then induced demand refills capacity!
-      const extraLanes = lanes - 4;
-      let congestion = clamp(75 - extraLanes * 6, 30, 92);
-
-      for (let t = 0; t <= 36; t++) {
-        // Induced demand pulls congestion back toward baseline (76%) when roads look open
-        const inducedDemand = Math.max(0, (78 - congestion) * (0.14 + Math.max(0, extraLanes) * 0.02));
-        const baseClearance = congestion * 0.05;
-        const transitShift = hasTransitLoop
-          ? congestion * (0.16 + transitInv * 0.24)
-          : transitInv * 3.5;
-
-        const inflow = inducedDemand + 2.5;
-        const outflow = baseClearance + transitShift;
-
-        points.push({
-          step: t,
-          stock: congestion,
-          inflow,
-          outflow,
-          secondary: lanes,
-        });
-        congestion = clamp(congestion + inflow - outflow, 5, 100);
-      }
-      return evaluateTargetZone(points, LEVELS[11].targetZone, {
-        dangerMax: 98,
-        successMessage: 'Master Systems Thinker! You beat induced demand with a structural leverage point.',
-        tooLowMessage: 'Roads are practically empty (under 15%) — you can even save some budget!',
-        tooHighMessage:
-          !hasTransitLoop
-            ? 'Induced demand refilled the highway! Adding lanes isn’t enough — wire the Transit Shift (−) loop.'
-            : 'Still congested — boost Public Transit Investment to pull more commuters off the highway.',
-      });
-    },
   },
 ];
 
-export function getDefaultValues(level: LevelDefinition): ControlValues {
-  const values: ControlValues = {};
-  for (const ctrl of level.controls) {
-    values[ctrl.id] = ctrl.defaultValue;
-  }
-  return values;
+export function isMapComplete(
+  systemsCase: SystemsCase,
+  guesses: Record<string, CausalPolarity>
+): boolean {
+  const mysteries = systemsCase.edges.filter((e) => e.mystery);
+  return mysteries.every((e) => guesses[e.id] === e.polarity);
 }

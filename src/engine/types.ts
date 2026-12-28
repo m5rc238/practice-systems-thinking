@@ -1,87 +1,65 @@
-export type LoopPolarity = 'off' | 'balancing' | 'reinforcing';
+export type CausalPolarity = 'same' | 'opposite';
 
-export type ScenarioTheme =
-  | 'bathtub'
-  | 'greenhouse'
-  | 'bakery'
-  | 'shower'
-  | 'forest'
-  | 'commons'
-  | 'traffic';
+export type IcebergDepth = 'event' | 'pattern' | 'structure' | 'mental-model';
 
-export interface SliderControl {
-  kind: 'slider';
+export interface CausalNode {
   id: string;
   label: string;
-  unit: string;
-  min: number;
-  max: number;
-  step: number;
-  defaultValue: number;
-  locked?: boolean;
-  hint?: string;
+  x: number; // SVG 0..600
+  y: number; // SVG 0..340
+  icon: string;
+  role?: 'symptom' | 'driver' | 'hidden' | 'goal';
 }
 
-export interface LoopWireControl {
-  kind: 'loop';
+export interface CausalEdge {
   id: string;
+  from: string;
+  to: string;
+  polarity: CausalPolarity;
+  /** If true, the player must diagnose this link's polarity in Phase 1 */
+  mystery?: boolean;
+  /** Optional curve offset for clean non-overlapping arcs */
+  curve?: number;
+  /** Optional delay hash mark (||) */
+  delayed?: boolean;
+  /** Short plain-language explanation shown on hover or after mapping */
+  explanation: string;
+}
+
+export interface LoopBadge {
+  type: 'R' | 'B';
   label: string;
-  fromLabel: string;
-  toLabel: string;
-  allowed: LoopPolarity[];
-  defaultValue: LoopPolarity;
-  hint?: string;
+  x: number;
+  y: number;
 }
 
-export type LevelControl = SliderControl | LoopWireControl;
-
-export type ControlValues = Record<string, number | LoopPolarity>;
-
-export interface SimulationPoint {
-  step: number;
-  stock: number;
-  inflow: number;
-  outflow: number;
-  secondary?: number;
-  eventLabel?: string;
+export interface InterventionOption {
+  id: string;
+  title: string;
+  description: string;
+  depth: IcebergDepth;
+  depthLabel: string;
+  shortTerm: string;
+  longTerm: string;
+  /** Node pulse states when this intervention is simulated */
+  nodeOutcomes: Record<string, 'better' | 'worse' | 'neutral'>;
+  isHighLeverage: boolean;
+  verdict: string;
 }
 
-export interface TargetZone {
-  startStep: number;
-  endStep: number;
-  min: number;
-  max: number;
-  label: string;
-}
-
-export interface SimulationResult {
-  points: SimulationPoint[];
-  passed: boolean;
-  feedbackMessage: string;
-  diagnosticTag: 'success' | 'too-low' | 'too-high' | 'oscillating' | 'collapsed' | 'try-again';
-}
-
-export interface LevelDefinition {
+export interface SystemsCase {
   id: number;
   chapter: number;
   chapterTitle: string;
   title: string;
-  concept: string;
-  theme: ScenarioTheme;
-  stockName: string;
-  stockUnit: string;
-  timeUnit: string;
-  totalSteps: number;
-  yMin: number;
-  yMax: number;
-  initialStock: number;
-  intro: string;
-  goalText: string;
-  insight: string;
+  archetype: string;
+  mystery: string;
+  mapPrompt: string;
+  intervenePrompt: string;
   hint: string;
-  targetZone: TargetZone;
-  dangerMax?: number;
-  dangerMin?: number;
-  controls: LevelControl[];
-  simulate: (values: ControlValues) => SimulationResult;
+  takeaway: string;
+  nodes: CausalNode[];
+  edges: CausalEdge[];
+  loopBadge: LoopBadge;
+  interventions: InterventionOption[];
 }

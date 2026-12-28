@@ -1,16 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ChevronDown, Check } from 'lucide-react';
-import { LevelDefinition } from '../engine/types';
+import { SystemsCase } from '../engine/types';
 
 interface LevelSelectorProps {
-  levels: LevelDefinition[];
+  cases: SystemsCase[];
   currentIndex: number;
   completedIds: number[];
   onSelect: (index: number) => void;
 }
 
 export const LevelSelector: React.FC<LevelSelectorProps> = ({
-  levels,
+  cases,
   currentIndex,
   completedIds,
   onSelect,
@@ -29,7 +29,7 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
   }, []);
 
   const canPrev = currentIndex > 0;
-  const canNext = currentIndex < levels.length - 1;
+  const canNext = currentIndex < cases.length - 1;
 
   return (
     <div className="level-nav" ref={wrapRef}>
@@ -38,7 +38,7 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
         className="nav-arrow"
         disabled={!canPrev}
         onClick={() => canPrev && onSelect(currentIndex - 1)}
-        aria-label="Previous level"
+        aria-label="Previous case"
       >
         <ChevronLeft size={18} />
       </button>
@@ -50,7 +50,7 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
         aria-expanded={open}
       >
         <span>
-          Level <strong>{currentIndex + 1}</strong> of {levels.length}
+          Case <strong>{currentIndex + 1}</strong> of {cases.length}
         </span>
         <ChevronDown size={15} />
       </button>
@@ -60,7 +60,7 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
         className="nav-arrow"
         disabled={!canNext}
         onClick={() => canNext && onSelect(currentIndex + 1)}
-        aria-label="Next level"
+        aria-label="Next case"
       >
         <ChevronRight size={18} />
       </button>
@@ -68,18 +68,18 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
       {open && (
         <div className="level-menu">
           <div className="level-menu-header">
-            <span>Choose a Level</span>
+            <span>Systems Thinking Cases</span>
             <span className="menu-progress">
-              {completedIds.length}/{levels.length} solved
+              {completedIds.length}/{cases.length} solved
             </span>
           </div>
           <div className="level-grid">
-            {levels.map((lvl, idx) => {
-              const solved = completedIds.includes(lvl.id);
+            {cases.map((c, idx) => {
+              const solved = completedIds.includes(c.id);
               const active = idx === currentIndex;
               return (
                 <button
-                  key={lvl.id}
+                  key={c.id}
                   type="button"
                   className={`level-menu-item ${active ? 'active' : ''} ${solved ? 'solved' : ''}`}
                   onClick={() => {
@@ -88,11 +88,11 @@ export const LevelSelector: React.FC<LevelSelectorProps> = ({
                   }}
                 >
                   <span className="level-num">
-                    {solved ? <Check size={13} strokeWidth={3} /> : lvl.id}
+                    {solved ? <Check size={13} strokeWidth={3} /> : c.id}
                   </span>
                   <span className="level-meta">
-                    <strong>{lvl.title}</strong>
-                    <small>{lvl.concept}</small>
+                    <strong>{c.title}</strong>
+                    <small>{c.archetype}</small>
                   </span>
                 </button>
               );

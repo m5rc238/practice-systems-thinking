@@ -2,23 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Compass,
   Lightbulb,
-  Pause,
-  Play,
-  RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy,
-  AlertTriangle,
 } from 'lucide-react';
-import { getDefaultValues, LEVELS } from './engine/levels';
-import { ControlValues, LoopPolarity } from './engine/types';
-import { ControlPanel } from './components/ControlPanel';
+import { CASES, isMapComplete } from './engine/levels';
+import { CausalPolarity } from './engine/types';
+import { CausalMap } from './components/CausalMap';
 import { LevelSelector } from './components/LevelSelector';
-import { ScenarioStage } from './components/ScenarioStage';
-import { SystemChart } from './components/SystemChart';
+import { RippleBoard } from './components/RippleBoard';
 
-const STORAGE_KEY = 'loopcraft-completed-v1';
+const STORAGE_KEY = 'loopcraft-systems-thinking-v2';
 
 function loadCompleted(): number[] {
   try {
@@ -32,41 +28,42 @@ function loadCompleted(): number[] {
 }
 
 export function App() {
-  const [levelIdx, setLevelIdx] = useState(0);
+  const [caseIdx, setCaseIdx] = useState(0);
   const [completedIds, setCompletedIds] = useState<number[]>(loadCompleted);
-  const [valuesByLevel, setValuesByLevel] = useState<Record<number, ControlValues>>(() => {
-    const init: Record<number, ControlValues> = {};
-    for (const lvl of LEVELS) {
-      init[lvl.id] = getDefaultValues(lvl);
-    }
-    return init;
-  });
-  const [playStep, setPlayStep] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [guessesByCase, setGuessesByCase] = useState<
+    Record<number, Record<string, CausalPolarity>>
+  >({});
+  const [selectedInterventionByCase, setSelectedInterventionByCase] = useState<
+    Record<number, string | null>
+  >({});
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
 
-  const level = LEVELS[levelIdx];
-  const values = valuesByLevel[level.id] ?? getDefaultValues(level);
+  const currentCase = CASES[caseIdx];
+  const guesses = guessesByCase[currentCase.id] ?? {};
+  const mysteryEdges = useMemo(
+    () => currentCase.edges.filter((e) => e.mystery),
+    [currentCase]
+  );
+  const nodeLabelMap = useMemo(
+    () => new Map(currentCase.nodes.map((n) => [n.id, n.label.replace('\n', ' ')])),
+    [currentCase]
+  );
 
-  const result = useMemo(() => level.simulate(values), [level, values]);
+  const mapSolved = useMemo(
+    () => isMapComplete(currentCase, guesses),
+    [currentCase, guesses]
+  );
 
-  // Animate playback across simulation steps
+  const activeInterventionId = selectedInterventionByCase[currentCase.id] ?? null;
+  const activeIntervention =
+    currentCase.interventions.find((i) => i.id === activeInterventionId) ?? null;
+
+  const casePassed = mapSolved && Boolean(activeIntervention?.isHighLeverage);
+
   useEffect(() => {
-    if (!isPlaying) return;
-    if (playStep >= level.totalSteps) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setPlayStep((s) => Math.min(level.totalSteps, s + 1));
-    }, 95);
-    return () => window.clearTimeout(timer);
-  }, [isPlaying, playStep, level.totalSteps]);
-
-  // Record level completion when simulation passes
-  useEffect(() => {
-    if (result.passed && !completedIds.includes(level.id)) {
-      const next = [...completedIds, level.id];
+    if (casePassed && !completedIds.includes(currentCase.id)) {
+      const next = [...completedIds, currentCase.id];
       setCompletedIds(next);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -74,135 +71,222 @@ export function App() {
         // ignore storage quota errors
       }
     }
-  }, [result.passed, level.id, completedIds]);
+  }, [casePassed, currentCase.id, completedIds]);
 
-  const handleSelectLevel = (idx: number) => {
-    setLevelIdx(idx);
+  const handleSelectCase = (idx: number) => {
+    setCaseIdx(idx);
+    setSelectedEdgeId(null);
     setShowHint(false);
-    setPlayStep(0);
-    setIsPlaying(true);
   };
 
-  const handleControlChange = (id: string, value: number | LoopPolarity) => {
-    setValuesByLevel((prev) => ({
+  const handleSetPolarity = (edgeId: string, polarity: CausalPolarity) => {
+    setSelectedEdgeId(edgeId);
+    setGuessesByCase((prev) => ({
       ...prev,
-      [level.id]: {
-        ...(prev[level.id] ?? getDefaultValues(level)),
-        [id]: value,
+      [currentCase.id]: {
+        ...(prev[currentCase.id] ?? {}),
+        [edgeId]: polarity,
       },
     }));
-    setPlayStep(0);
-    setIsPlaying(true);
+  };
+
+  const handleToggleEdgePolarity = (edgeId: string) => {
+    const current = guesses[edgeId];
+    const next: CausalPolarity = current === 'same' ? 'opposite' : 'same';
+    handleSetPolarity(edgeId, next);
+  };
+
+  const handlePickIntervention = (interventionId: string) => {
+    setSelectedInterventionByCase((prev) => ({
+      ...prev,
+      [currentCase.id]: interventionId,
+    }));
   };
 
   const handleReset = () => {
-    setValuesByLevel((prev) => ({
-      ...prev,
-      [level.id]: getDefaultValues(level),
-    }));
-    setPlayStep(0);
-    setIsPlaying(true);
+    setGuessesByCase((prev) => ({ ...prev, [currentCase.id]: {} }));
+    setSelectedInterventionByCase((prev) => ({ ...prev, [currentCase.id]: null }));
+    setSelectedEdgeId(null);
+    setShowHint(false);
   };
 
-  const handleReplay = () => {
-    setPlayStep(0);
-    setIsPlaying(true);
-  };
-
-  const currentPoint =
-    result.points[Math.min(playStep, result.points.length - 1)] ?? result.points[0];
-
-  const isLastLevel = levelIdx === LEVELS.length - 1;
-  const allSolved = completedIds.length === LEVELS.length;
+  const isLastCase = caseIdx === CASES.length - 1;
+  const allSolved = completedIds.length === CASES.length;
 
   return (
     <div className="app-shell">
-      {/* LEFT PANEL: CODEPIP-STYLE LESSON & WORKBENCH */}
+      {/* LEFT PANEL: SYSTEMS THINKING WORKBENCH */}
       <aside className="sidebar">
         <header className="brand-header">
           <div className="brand-mark">
             <div className="brand-logo" aria-hidden="true">
-              <RefreshCw size={20} strokeWidth={2.5} />
+              <Compass size={20} strokeWidth={2.4} />
             </div>
             <div>
               <h1>LoopCraft</h1>
-              <span className="brand-tagline">Learn Systems Thinking</span>
+              <span className="brand-tagline">Systems Thinking Lab</span>
             </div>
           </div>
 
           <LevelSelector
-            levels={LEVELS}
-            currentIndex={levelIdx}
+            cases={CASES}
+            currentIndex={caseIdx}
             completedIds={completedIds}
-            onSelect={handleSelectLevel}
+            onSelect={handleSelectCase}
           />
         </header>
 
         <div className="progress-track" aria-label="Course progress">
           <div
             className="progress-fill"
-            style={{ width: `${(completedIds.length / LEVELS.length) * 100}%` }}
+            style={{ width: `${(completedIds.length / CASES.length) * 100}%` }}
           />
         </div>
 
         <div className="sidebar-scroll">
           <div className="chapter-row">
             <span className="chapter-pill">
-              Ch {level.chapter} • {level.chapterTitle}
+              Ch {currentCase.chapter} • {currentCase.chapterTitle}
             </span>
-            <span className="concept-pill">{level.concept}</span>
+            <span className="concept-pill">{currentCase.archetype}</span>
           </div>
 
           <h2 className="level-title">
-            {level.id}. {level.title}
+            {currentCase.id}. {currentCase.title}
           </h2>
 
-          <p className="level-intro">{level.intro}</p>
+          <p className="level-intro">{currentCase.mystery}</p>
 
-          <div className="goal-box">
-            <span className="goal-tag">Goal</span>
-            <p>{level.goalText}</p>
-          </div>
-
-          <ControlPanel
-            controls={level.controls}
-            values={values}
-            onChange={handleControlChange}
-          />
-
-          {/* Diagnostic feedback */}
-          <div className={`feedback-card status-${result.diagnosticTag}`}>
-            <div className="feedback-head">
-              {result.passed ? (
-                <CheckCircle2 size={18} />
-              ) : (
-                <AlertTriangle size={18} />
-              )}
-              <span>{result.feedbackMessage}</span>
+          {/* PHASE 1: MAP THE CAUSAL LOOP */}
+          <section className={`phase-box ${mapSolved ? 'phase-done' : 'phase-active'}`}>
+            <div className="phase-head">
+              <span className="phase-step">
+                {mapSolved ? <CheckCircle2 size={15} /> : '1'}
+              </span>
+              <div>
+                <strong>Map the Causal Links</strong>
+                <p>{currentCase.mapPrompt}</p>
+              </div>
             </div>
-            {result.passed && (
-              <p className="insight-text">
-                <Sparkles size={14} className="inline-icon" /> <strong>Systems Insight:</strong>{' '}
-                {level.insight}
-              </p>
-            )}
-          </div>
 
-          {showHint && !result.passed && (
-            <div className="hint-box">
-              <Lightbulb size={16} />
-              <span>{level.hint}</span>
+            <div className="link-list">
+              {mysteryEdges.map((edge) => {
+                const guess = guesses[edge.id];
+                const isCorrect = guess === edge.polarity;
+                const isWrong = guess !== undefined && guess !== edge.polarity;
+                const fromName = nodeLabelMap.get(edge.from) ?? edge.from;
+                const toName = nodeLabelMap.get(edge.to) ?? edge.to;
+
+                return (
+                  <div
+                    key={edge.id}
+                    className={`link-row ${isCorrect ? 'link-ok' : isWrong ? 'link-bad' : ''}`}
+                    onMouseEnter={() => setSelectedEdgeId(edge.id)}
+                  >
+                    <div className="link-label">
+                      <span>{fromName}</span>
+                      <ArrowRight size={13} className="link-arrow-icon" />
+                      <span>{toName}</span>
+                    </div>
+                    <div className="polarity-toggle" role="group" aria-label={`${fromName} to ${toName}`}>
+                      <button
+                        type="button"
+                        className={`pol-btn pol-same ${guess === 'same' ? 'active' : ''}`}
+                        onClick={() => handleSetPolarity(edge.id, 'same')}
+                      >
+                        + Same
+                      </button>
+                      <button
+                        type="button"
+                        className={`pol-btn pol-opp ${guess === 'opposite' ? 'active' : ''}`}
+                        onClick={() => handleSetPolarity(edge.id, 'opposite')}
+                      >
+                        − Opposite
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* PHASE 2: TEST INTERVENTIONS & SECOND-ORDER CONSEQUENCES */}
+          <section
+            className={`phase-box ${
+              !mapSolved ? 'phase-locked' : casePassed ? 'phase-done' : 'phase-active'
+            }`}
+          >
+            <div className="phase-head">
+              <span className="phase-step">
+                {casePassed ? <CheckCircle2 size={15} /> : '2'}
+              </span>
+              <div>
+                <strong>Choose a High-Leverage Intervention</strong>
+                <p>
+                  {mapSolved
+                    ? currentCase.intervenePrompt
+                    : 'Complete Step 1 first to unlock interventions.'}
+                </p>
+              </div>
+            </div>
+
+            {mapSolved && (
+              <div className="intervention-list">
+                {currentCase.interventions.map((opt) => {
+                  const selected = activeInterventionId === opt.id;
+                  const stateClass = selected
+                    ? opt.isHighLeverage
+                      ? 'int-win'
+                      : 'int-trap'
+                    : '';
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`intervention-btn ${stateClass}`}
+                      onClick={() => handlePickIntervention(opt.id)}
+                    >
+                      <div className="int-title-row">
+                        <strong>{opt.title}</strong>
+                        {selected && (
+                          <span className="int-tag">
+                            {opt.isHighLeverage ? 'High Leverage ✓' : 'Backfires!'}
+                          </span>
+                        )}
+                      </div>
+                      <span>{opt.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* SYSTEMS TAKEAWAY */}
+          {casePassed && (
+            <div className="takeaway-box">
+              <Sparkles size={16} />
+              <div>
+                <strong>Systems Thinking Takeaway</strong>
+                <p>{currentCase.takeaway}</p>
+              </div>
             </div>
           )}
 
-          {allSolved && isLastLevel && result.passed && (
+          {showHint && !casePassed && (
+            <div className="hint-box">
+              <Lightbulb size={16} />
+              <span>{currentCase.hint}</span>
+            </div>
+          )}
+
+          {allSolved && isLastCase && casePassed && (
             <div className="mastery-banner">
               <Trophy size={22} />
               <div>
-                <strong>All 12 Systems Mastered!</strong>
+                <strong>All 10 Systems Thinking Cases Solved!</strong>
                 <p>
-                  You&apos;ve conquered stocks, flows, balancing &amp; reinforcing loops, delays,
-                  and leverage points.
+                  You can now spot causal loops, second-order consequences, system boundaries, and high-leverage interventions in the wild.
                 </p>
               </div>
             </div>
@@ -227,61 +311,29 @@ export function App() {
 
           <button
             type="button"
-            className={`btn-next ${result.passed ? 'ready' : ''}`}
-            disabled={!result.passed || isLastLevel}
-            onClick={() => handleSelectLevel(levelIdx + 1)}
+            className={`btn-next ${casePassed ? 'ready' : ''}`}
+            disabled={!casePassed || isLastCase}
+            onClick={() => handleSelectCase(caseIdx + 1)}
           >
-            {isLastLevel ? 'Course Complete' : 'Next Level'}
-            {!isLastLevel && <ArrowRight size={16} />}
+            {isLastCase ? 'All Cases Complete' : 'Next Case'}
+            {!isLastCase && <ArrowRight size={16} />}
           </button>
         </footer>
       </aside>
 
-      {/* RIGHT PANEL: LIVE ANIMATED SCENARIO & BEHAVIOR-OVER-TIME GRAPH */}
+      {/* RIGHT PANEL: INTERACTIVE CAUSAL LOOP DIAGRAM & ICEBERG RIPPLE BOARD */}
       <main className="stage-panel">
-        <div className="stage-toolbar">
-          <div className="playback-controls">
-            <button
-              type="button"
-              className="btn-play"
-              onClick={() => {
-                if (playStep >= level.totalSteps) {
-                  handleReplay();
-                } else {
-                  setIsPlaying((p) => !p);
-                }
-              }}
-            >
-              {isPlaying ? <Pause size={15} /> : <Play size={15} />}
-              {isPlaying ? 'Pause' : playStep >= level.totalSteps ? 'Replay' : 'Play'}
-            </button>
-            <button type="button" className="btn-icon" onClick={handleReplay} title="Restart animation">
-              <RotateCcw size={15} />
-            </button>
-          </div>
-
-          <div className="step-counter">
-            Time: <strong>{currentPoint.step}</strong> / {level.totalSteps} {level.timeUnit}
-          </div>
-        </div>
-
-        <ScenarioStage
-          level={level}
-          point={currentPoint}
-          values={values}
-          passed={result.passed}
+        <CausalMap
+          systemsCase={currentCase}
+          guesses={guesses}
+          selectedEdgeId={selectedEdgeId}
+          mapSolved={mapSolved}
+          activeIntervention={activeIntervention}
+          onSelectEdge={setSelectedEdgeId}
+          onToggleEdgePolarity={handleToggleEdgePolarity}
         />
 
-        <SystemChart
-          level={level}
-          points={result.points}
-          currentStep={playStep}
-          passed={result.passed}
-          onSelectStep={(step) => {
-            setIsPlaying(false);
-            setPlayStep(step);
-          }}
-        />
+        <RippleBoard mapSolved={mapSolved} intervention={activeIntervention} />
       </main>
     </div>
   );
